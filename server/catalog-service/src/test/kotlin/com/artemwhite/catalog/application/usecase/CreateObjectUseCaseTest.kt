@@ -14,21 +14,21 @@ import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
 
 class CreateObjectUseCaseTest {
-
     private val repository = FakeSpaceObjectRepository()
     private val clock = Clock { NOW }
     private val useCase = CreateObjectUseCase(repository, clock)
 
     @Test
     fun `creates an ACTIVE object and persists it`() {
-        val command = CreateObjectCommand(
-            name = "ISS",
-            category = ObjectCategory.SATELLITE,
-            subcategory = null,
-            description = "International Space Station",
-            sourceId = "25544",
-            sourceType = SourceType.CELESTRAK,
-        )
+        val command =
+            CreateObjectCommand(
+                name = "ISS",
+                category = ObjectCategory.SATELLITE,
+                subcategory = null,
+                description = "International Space Station",
+                sourceId = "25544",
+                sourceType = SourceType.CELESTRAK,
+            )
 
         val created = useCase.execute(command)
 
@@ -40,14 +40,15 @@ class CreateObjectUseCaseTest {
 
     @Test
     fun `rejects a subcategory on a non-satellite category`() {
-        val command = CreateObjectCommand(
-            name = "Earth",
-            category = ObjectCategory.PLANET,
-            subcategory = SatelliteSubcategory.WEATHER,
-            description = "Planet Earth",
-            sourceId = "src-1",
-            sourceType = SourceType.MANUAL,
-        )
+        val command =
+            CreateObjectCommand(
+                name = "Earth",
+                category = ObjectCategory.PLANET,
+                subcategory = SatelliteSubcategory.WEATHER,
+                description = "Planet Earth",
+                sourceId = "src-1",
+                sourceType = SourceType.MANUAL,
+            )
 
         assertThatThrownBy { useCase.execute(command) }
             .isInstanceOf(InvalidCategoryException::class.java)

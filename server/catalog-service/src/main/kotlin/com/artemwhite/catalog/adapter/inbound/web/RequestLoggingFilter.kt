@@ -27,9 +27,10 @@ class RequestLoggingFilter : OncePerRequestFilter() {
             filterChain.doFilter(request, response)
         } finally {
             val durationMillis = (System.nanoTime() - startNanos) / 1_000_000
-            val target = request.queryString
-                ?.let { "${request.requestURI}?$it" }
-                ?: request.requestURI
+            val target =
+                request.queryString
+                    ?.let { "${request.requestURI}?$it" }
+                    ?: request.requestURI
             log.info("{} {} -> {} ({} ms)", request.method, target, response.status, durationMillis)
             MDC.remove("correlationId")
         }

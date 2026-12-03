@@ -12,6 +12,8 @@ class BcryptPasswordHasher : PasswordHasher {
     override fun hash(rawPassword: String): PasswordHash =
         PasswordHash(requireNotNull(encoder.encode(rawPassword)) { "password encoder returned null" })
 
-    override fun verify(rawPassword: String, hash: PasswordHash): Boolean =
-        runCatching { encoder.matches(rawPassword, hash.value) }.getOrDefault(false)
+    override fun verify(
+        rawPassword: String,
+        hash: PasswordHash,
+    ): Boolean = runCatching { encoder.matches(rawPassword, hash.value) }.getOrDefault(false)
 }

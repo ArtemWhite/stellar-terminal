@@ -11,7 +11,6 @@ import org.junit.jupiter.api.Test
 import java.util.UUID
 
 class UserPersistenceMapperTest {
-
     @Test
     fun `round-trips a user`() {
         val domain = user()

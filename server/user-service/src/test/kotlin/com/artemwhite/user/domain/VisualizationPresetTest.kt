@@ -8,7 +8,6 @@ import org.junit.jupiter.api.Test
 import java.util.UUID
 
 class VisualizationPresetTest {
-
     @Test
     fun `rejects a non-positive scale at creation`() {
         assertThatThrownBy { VisualizationPreset.create(UUID.randomUUID(), UUID.randomUUID(), "#fff", 0.0) }

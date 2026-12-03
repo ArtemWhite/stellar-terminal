@@ -7,7 +7,6 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 
 class SearchObjectsUseCaseTest {
-
     private val repository = FakeSpaceObjectRepository()
     private val useCase = SearchObjectsUseCase(repository)
 

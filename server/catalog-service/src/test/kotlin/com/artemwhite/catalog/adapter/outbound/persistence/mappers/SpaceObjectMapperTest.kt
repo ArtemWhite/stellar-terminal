@@ -12,21 +12,21 @@ import org.junit.jupiter.api.Test
 import java.util.UUID
 
 class SpaceObjectMapperTest {
-
     @Test
     fun `maps an entity to a domain object`() {
-        val entity = SpaceObjectEntity(
-            id = UUID.randomUUID(),
-            name = "ISS",
-            category = ObjectCategory.SATELLITE,
-            subcategory = SatelliteSubcategory.SCIENTIFIC,
-            description = "International Space Station",
-            sourceId = "25544",
-            sourceType = SourceType.CELESTRAK,
-            status = ObjectStatus.ACTIVE,
-            createdAt = NOW,
-            updatedAt = NOW,
-        )
+        val entity =
+            SpaceObjectEntity(
+                id = UUID.randomUUID(),
+                name = "ISS",
+                category = ObjectCategory.SATELLITE,
+                subcategory = SatelliteSubcategory.SCIENTIFIC,
+                description = "International Space Station",
+                sourceId = "25544",
+                sourceType = SourceType.CELESTRAK,
+                status = ObjectStatus.ACTIVE,
+                createdAt = NOW,
+                updatedAt = NOW,
+            )
 
         val domain = entity.toDomain()
 

@@ -84,26 +84,24 @@ use cases. Схема БД — Liquibase-миграции; данные — Post
 
 API — REST под `/api/v1/...`, с валидацией входных данных (Jakarta Bean Validation),
 корректными HTTP-статусами и единым форматом ошибок (`ProblemDetail`). Подробный
-список эндпоинтов — в разделе 10 схемы [docs/architecture.html](docs/architecture.html).
+список эндпоинтов — в разделе 12 схемы [docs/architecture.html](docs/architecture.html).
 
 ## 5. Запуск
 
 ### Через Docker Compose (рекомендуется)
 
-Из корня репозитория — один postgres и все три сервиса:
+Из корня репозитория одной командой поднимаются postgres, Kafka и все три
+сервиса. `shared` собирается из исходников прямо в build-стейдже, поэтому
+GitHub-токен не нужен:
 
 ```bash
-# GitHub PAT с правами read:packages для приватного репозитория shared
-export GITHUB_ACTOR=ArtemWhite
-export GITHUB_TOKEN=ghp_...
-
 docker compose up --build
 ```
 
 Сервисы поднимутся на `http://localhost:8080` (catalog), `:8082` (satellite),
 `:8083` (user); PostgreSQL — на `:5432` (базы `catalog`, `satellite`, `user`
-создаются автоматически). База `catalog` создаётся entrypoint'ом, остальные две —
-скриптом `docker/postgres/init/01-create-databases.sql`.
+создаются автоматически), Kafka — на `:9092`. База `catalog` создаётся
+entrypoint'ом, остальные две — скриптом `docker/postgres/init/01-create-databases.sql`.
 
 Каждый сервис также имеет собственный `docker-compose.yml` в своей папке
 (`server/<service>/docker-compose.yml`) для запуска по отдельности.
@@ -128,9 +126,11 @@ cd server/user-service       && ./gradlew bootRun   # :8083
 |---|---|---|
 | `DB_URL` / `DB_USERNAME` / `DB_PASSWORD` | подключение к PostgreSQL | `jdbc:postgresql://localhost:5432/<db>`, `postgres`, `postgres` |
 | `SERVER_PORT` | порт сервиса | 8080 / 8082 / 8083 |
-| `CATALOG_BASE_URL` | адрес catalog-service (для satellite/user) | `http://localhost:8080` |
+| `CATALOG_GRPC_HOST` / `CATALOG_GRPC_PORT` | адрес catalog-service по gRPC (для satellite/user) | `localhost` / `9090` |
+| `KAFKA_BOOTSTRAP_SERVERS` | брокер Kafka (satellite — producer, user — consumer) | `localhost:9092` |
+| `EVENT_TOPIC` | топик событий схода с орбиты | `satellite-events` |
 | `CELESTRAK_URL` | источник TLE (satellite) | CelesTrak active gp.php |
-| `EVENT_URL` | эндпоинт событий user-service (satellite) | `http://localhost:8083/api/v1/events` |
+| `CELESTRAK_TIMEOUT_MS` | таймаут запроса к CelesTrak (satellite) | `5000` |
 
 ## 7. Тесты
 
@@ -139,7 +139,14 @@ cd server/user-service       && ./gradlew bootRun   # :8083
 
 ```bash
 cd server/<service>
-./gradlew test              # юнит-тесты
+./gradlew test              # юнит-тесты + сквозной сценарий (без Docker)
 ./gradlew integrationTest   # интеграционные (нужен Docker)
 ./gradlew jacocoTestReport  # отчёт о покрытии → build/reports/jacoco
 ```
+
+Сквозной сценарий (`satellite-service` → `CrossServiceIntegrationTest`) поднимает
+в памяти настоящий gRPC-сервер контракта catalog-service и встроенный брокер Kafka
+и прогоняет полный поток (регистрация → синхронизация TLE → сход с орбиты → событие)
+через реальные адаптеры `CatalogGrpcClient` и `KafkaEventPublisher`, включая
+success- и error-ветки (`NOT_FOUND`). Он запускается командой `./gradlew test` и не
+требует Docker.

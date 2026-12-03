@@ -15,14 +15,13 @@ import com.artemwhite.satellite.testutil.SatelliteFixtures.SAMPLE_POSITION
 import com.artemwhite.satellite.testutil.SatelliteFixtures.objectRef
 import com.artemwhite.satellite.testutil.SatelliteFixtures.satellite
 import com.artemwhite.shared.model.enums.ObjectCategory
-import java.time.Instant
-import java.util.UUID
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
+import java.time.Instant
+import java.util.UUID
 
 class GetPositionUseCaseTest {
-
     private val repository = FakeSatelliteRepository()
     private val registry = FakeObjectRegistryClient()
     private val clock = Clock { NOW }
@@ -34,14 +33,17 @@ class GetPositionUseCaseTest {
         registry.objects[sat.objectId] = objectRef(sat.objectId)
     }
 
-    private fun useCase(calculator: PositionCalculator) =
-        GetPositionUseCase(repository, registry, calculator, clock)
+    private fun useCase(calculator: PositionCalculator) = GetPositionUseCase(repository, registry, calculator, clock)
 
     @Test
     fun `propagates the TLE to the requested instant`() {
         seeded()
         var recordedAt: Instant? = null
-        val calculator = PositionCalculator { _, at -> recordedAt = at; SAMPLE_POSITION }
+        val calculator =
+            PositionCalculator { _, at ->
+                recordedAt = at
+                SAMPLE_POSITION
+            }
 
         val result = useCase(calculator).execute(ISS_OBJECT_ID, LATER)
 
@@ -53,7 +55,11 @@ class GetPositionUseCaseTest {
     fun `defaults to the clock when no instant is given`() {
         seeded()
         var recordedAt: Instant? = null
-        val calculator = PositionCalculator { _, at -> recordedAt = at; SAMPLE_POSITION }
+        val calculator =
+            PositionCalculator { _, at ->
+                recordedAt = at
+                SAMPLE_POSITION
+            }
 
         useCase(calculator).execute(ISS_OBJECT_ID)
 

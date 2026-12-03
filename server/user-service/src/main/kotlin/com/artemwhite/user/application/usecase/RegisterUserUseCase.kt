@@ -23,16 +23,17 @@ class RegisterUserUseCase(
         if (userRepository.existsByEmail(command.email)) {
             throw DuplicateEmailException(command.email.value)
         }
-        val user = userRepository.save(
-            User.create(
-                id = UUID.randomUUID(),
-                nickname = command.nickname,
-                email = command.email,
-                passwordHash = passwordHasher.hash(command.password),
-                role = Role.REGISTERED,
-                now = clock.now(),
-            ),
-        )
+        val user =
+            userRepository.save(
+                User.create(
+                    id = UUID.randomUUID(),
+                    nickname = command.nickname,
+                    email = command.email,
+                    passwordHash = passwordHasher.hash(command.password),
+                    role = Role.REGISTERED,
+                    now = clock.now(),
+                ),
+            )
         log.info("Registered user {} ({})", user.id, user.nickname)
         return user
     }

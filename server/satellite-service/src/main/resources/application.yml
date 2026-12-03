@@ -1,6 +1,8 @@
 spring:
   application:
     name: satellite-service
+  lifecycle:
+    timeout-per-shutdown-phase: 30s
   datasource:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/satellite}
     username: ${DB_USERNAME:postgres}
@@ -11,14 +13,24 @@ spring:
     open-in-view: false
   liquibase:
     change-log: classpath:db/changelog/db.changelog-master.yaml
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
 
 server:
   port: ${SERVER_PORT:8082}
+  shutdown: graceful
 
 satellite:
   catalog:
-    base-url: ${CATALOG_BASE_URL:http://localhost:8080}
+    grpc:
+      host: ${CATALOG_GRPC_HOST:localhost}
+      port: ${CATALOG_GRPC_PORT:9090}
   celestrak:
     url: '${CELESTRAK_URL:https://celestrak.org/NORAD/elements/gp.php?GROUP=active&FORMAT=tle}'
+    timeout-ms: ${CELESTRAK_TIMEOUT_MS:5000}
+  sync:
+    parallelism: ${SYNC_PARALLELISM:8}
+    interval-ms: ${SYNC_INTERVAL_MS:3600000}
+    initial-delay-ms: ${SYNC_INITIAL_DELAY_MS:30000}
   event:
-    url: ${EVENT_URL:http://localhost:8083/api/v1/events}
+    topic: ${EVENT_TOPIC:satellite-events}

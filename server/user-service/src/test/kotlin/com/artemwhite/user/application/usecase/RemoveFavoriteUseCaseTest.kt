@@ -9,7 +9,6 @@ import org.junit.jupiter.api.Test
 import java.util.UUID
 
 class RemoveFavoriteUseCaseTest {
-
     private val repository = FakeFavoriteRepository()
     private val useCase = RemoveFavoriteUseCase(repository)
 

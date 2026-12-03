@@ -18,14 +18,21 @@ class VisualizationPreset(
         require(this.scale > 0) { "scale must be positive, got $scale" }
     }
 
-    fun update(newColors: String, newScale: Double) {
+    fun update(
+        newColors: String,
+        newScale: Double,
+    ) {
         require(newScale > 0) { "scale must be positive, got $newScale" }
         colors = newColors
         scale = newScale
     }
 
     companion object {
-        fun create(id: UUID, userId: UUID, colors: String, scale: Double): VisualizationPreset =
-            VisualizationPreset(id = id, userId = userId, colors = colors, scale = scale)
+        fun create(
+            id: UUID,
+            userId: UUID,
+            colors: String,
+            scale: Double,
+        ): VisualizationPreset = VisualizationPreset(id = id, userId = userId, colors = colors, scale = scale)
     }
 }

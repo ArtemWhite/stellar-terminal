@@ -13,8 +13,10 @@ import kotlin.math.sqrt
 class Sgp4Calculator(
     private val parser: TleParser,
 ) : PositionCalculator {
-
-    override fun propagate(tle: TleRecord, at: Instant): Position {
+    override fun propagate(
+        tle: TleRecord,
+        at: Instant,
+    ): Position {
         val e = parser.parseElements(tle.line1, tle.line2)
 
         val periodSeconds = SECONDS_PER_DAY / e.meanMotionRevPerDay

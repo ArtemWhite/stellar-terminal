@@ -3,6 +3,7 @@ plugins {
     alias(libs.plugins.kotlin.spring)
     alias(libs.plugins.kotlin.jpa)
     alias(libs.plugins.spring.boot)
+    alias(libs.plugins.ktlint)
     jacoco
 }
 
@@ -33,15 +34,17 @@ tasks.jar {
 // Integration tests live in their own source set: separate directories, classpath
 // and task, so `./gradlew test` runs only unit tests and `./gradlew integrationTest`
 // runs the DB-backed tests with their own application-integration.yml.
-val integrationTestSourceSet = sourceSets.create("integrationTest") {
-    compileClasspath += sourceSets.main.get().output
-    runtimeClasspath += sourceSets.main.get().output
-}
+val integrationTestSourceSet =
+    sourceSets.create("integrationTest") {
+        compileClasspath += sourceSets.main.get().output
+        runtimeClasspath += sourceSets.main.get().output
+    }
 configurations["integrationTestImplementation"].extendsFrom(configurations.testImplementation.get())
 configurations["integrationTestRuntimeOnly"].extendsFrom(configurations.testRuntimeOnly.get())
 
 dependencies {
     implementation(libs.shared)
+    implementation(libs.grpc.netty.shaded)
     implementation(platform(libs.spring.boot.bom))
     implementation(libs.spring.boot.webmvc)
     implementation(libs.spring.boot.data.jpa)

@@ -20,7 +20,9 @@ class Satellite(
     }
 
     companion object {
-        fun create(objectId: UUID, noradId: Int): Satellite =
-            Satellite(objectId = objectId, noradId = noradId, status = ObjectStatus.ACTIVE)
+        fun create(
+            objectId: UUID,
+            noradId: Int,
+        ): Satellite = Satellite(objectId = objectId, noradId = noradId, status = ObjectStatus.ACTIVE)
     }
 }

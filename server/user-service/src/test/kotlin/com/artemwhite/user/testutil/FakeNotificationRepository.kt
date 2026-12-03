@@ -6,12 +6,15 @@ import com.artemwhite.user.domain.ports.outbound.NotificationRepository
 import java.util.UUID
 
 class FakeNotificationRepository : NotificationRepository {
-
     val store = LinkedHashMap<UUID, Notification>()
 
     override fun findById(id: UUID): Notification? = store[id]
 
-    override fun findByUser(userId: UUID, page: Int, size: Int): PageResult<Notification> {
+    override fun findByUser(
+        userId: UUID,
+        page: Int,
+        size: Int,
+    ): PageResult<Notification> {
         val all = store.values.filter { it.userId == userId }.sortedByDescending { it.createdAt }
         val from = page * size
         return PageResult(

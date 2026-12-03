@@ -11,13 +11,20 @@ import org.junit.jupiter.api.Test
 import java.util.UUID
 
 class UserTest {
-
     @Test
     fun `creates a REGISTERED user with the given identity`() {
         val id = UUID.randomUUID()
         val email = email()
 
-        val created = User.create(id, "tester", email, com.artemwhite.user.domain.models.PasswordHash("h"), Role.REGISTERED, NOW)
+        val created =
+            User.create(
+                id,
+                "tester",
+                email,
+                com.artemwhite.user.domain.models.PasswordHash("h"),
+                Role.REGISTERED,
+                NOW,
+            )
 
         assertThat(created.id).isEqualTo(id)
         assertThat(created.nickname).isEqualTo("tester")

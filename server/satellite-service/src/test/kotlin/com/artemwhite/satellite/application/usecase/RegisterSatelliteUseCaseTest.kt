@@ -9,7 +9,6 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 
 class RegisterSatelliteUseCaseTest {
-
     private val repository = FakeSatelliteRepository()
     private val useCase = RegisterSatelliteUseCase(repository)
 

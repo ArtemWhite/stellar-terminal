@@ -5,5 +5,8 @@ import com.artemwhite.satellite.domain.models.TleRecord
 import java.time.Instant
 
 fun interface PositionCalculator {
-    fun propagate(tle: TleRecord, at: Instant): Position
+    fun propagate(
+        tle: TleRecord,
+        at: Instant,
+    ): Position
 }

@@ -9,7 +9,6 @@ import org.junit.jupiter.api.Test
 import java.util.UUID
 
 class NotificationTest {
-
     @Test
     fun `starts unread and can be marked read`() {
         val n = notification(userId = UUID.randomUUID())

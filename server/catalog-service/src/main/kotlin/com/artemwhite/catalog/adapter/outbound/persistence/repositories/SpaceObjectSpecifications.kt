@@ -7,7 +7,6 @@ import com.artemwhite.shared.model.enums.ObjectStatus
 import org.springframework.data.jpa.domain.Specification
 
 object SpaceObjectSpecifications {
-
     fun from(filter: SearchFilter): Specification<SpaceObjectEntity> {
         var spec: Specification<SpaceObjectEntity> =
             Specification { _, _, cb -> cb.conjunction() }

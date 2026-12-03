@@ -27,14 +27,15 @@ class HandleSatelliteEventUseCase(
         val userIds = favoriteRepository.findUserIdsByObject(event.objectId)
         for (userId in userIds) {
             val user = userRepository.findById(userId) ?: continue
-            val notification = notificationRepository.save(
-                Notification.create(
-                    id = UUID.randomUUID(),
-                    userId = userId,
-                    text = event.accept(textBuilder),
-                    now = clock.now(),
-                ),
-            )
+            val notification =
+                notificationRepository.save(
+                    Notification.create(
+                        id = UUID.randomUUID(),
+                        userId = userId,
+                        text = event.accept(textBuilder),
+                        now = clock.now(),
+                    ),
+                )
             notificationSender.send(user, notification)
         }
         log.info("Handled {} for object {}: {} notifications", event::class.simpleName, event.objectId, userIds.size)

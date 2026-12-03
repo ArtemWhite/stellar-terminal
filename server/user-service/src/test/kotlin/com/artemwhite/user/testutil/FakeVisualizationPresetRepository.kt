@@ -6,12 +6,15 @@ import com.artemwhite.user.domain.ports.outbound.VisualizationPresetRepository
 import java.util.UUID
 
 class FakeVisualizationPresetRepository : VisualizationPresetRepository {
-
     val store = LinkedHashMap<UUID, VisualizationPreset>()
 
     override fun findById(id: UUID): VisualizationPreset? = store[id]
 
-    override fun findByUser(userId: UUID, page: Int, size: Int): PageResult<VisualizationPreset> {
+    override fun findByUser(
+        userId: UUID,
+        page: Int,
+        size: Int,
+    ): PageResult<VisualizationPreset> {
         val all = store.values.filter { it.userId == userId }.sortedBy { it.id }
         val from = page * size
         return PageResult(

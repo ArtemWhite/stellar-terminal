@@ -6,7 +6,6 @@ import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
 
 class PasswordHashTest {
-
     @Test
     fun `rejects a blank hash`() {
         assertThatThrownBy { PasswordHash("  ") }

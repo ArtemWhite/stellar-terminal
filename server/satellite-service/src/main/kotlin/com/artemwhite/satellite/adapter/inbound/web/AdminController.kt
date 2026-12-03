@@ -21,12 +21,12 @@ class AdminController(
     private val syncSatellites: SyncSatellitesUseCase,
     private val registerSatellite: RegisterSatelliteUseCase,
 ) {
-
     @PostMapping("/sync")
     fun sync(): SyncReportResponse = syncSatellites.sync().toResponse()
 
     @PostMapping("/satellites")
     @ResponseStatus(HttpStatus.CREATED)
-    fun register(@Valid @RequestBody request: RegisterSatelliteRequest): SatelliteResponse =
-        registerSatellite.execute(request.toCommand()).toResponse()
+    fun register(
+        @Valid @RequestBody request: RegisterSatelliteRequest,
+    ): SatelliteResponse = registerSatellite.execute(request.toCommand()).toResponse()
 }

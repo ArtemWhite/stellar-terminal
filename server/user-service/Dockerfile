@@ -1,27 +1,27 @@
 # ---- build stage ----
 FROM eclipse-temurin:17-jdk AS build
-WORKDIR /build
 
-# shared lives in a separate repo; Gradle resolves it from GitHub Packages.
-# Pass these with: docker build --build-arg GITHUB_ACTOR=... --build-arg GITHUB_TOKEN=...
-ARG GITHUB_ACTOR=""
-ARG GITHUB_TOKEN=""
-ENV GITHUB_ACTOR=$GITHUB_ACTOR \
-    GITHUB_TOKEN=$GITHUB_TOKEN
+# The monorepo root is the build context so shared/ is compiled from source via
+# includeBuild (settings.gradle.kts) instead of resolving from GitHub Packages.
+# Copy build scripts first, then resolve dependencies — this layer is cached and
+# only re-runs when a Gradle file changes.
+COPY shared/settings.gradle.kts shared/build.gradle.kts /build/shared/
+COPY shared/gradle /build/shared/gradle
+COPY server/user-service/settings.gradle.kts server/user-service/build.gradle.kts /build/server/user-service/
+COPY server/user-service/gradle /build/server/user-service/gradle
+COPY server/user-service/gradlew server/user-service/gradlew.bat /build/server/user-service/
 
-# Build scripts first, then resolve dependencies — this layer is cached and only
-# re-runs when build.gradle.kts / the version catalog change.
-COPY build.gradle.kts settings.gradle.kts gradlew gradlew.bat ./
-COPY gradle gradle
+WORKDIR /build/server/user-service
 RUN chmod +x gradlew && ./gradlew dependencies --no-daemon
 
 # Sources last, so code changes do not invalidate the dependency layer above.
-COPY src src
+COPY shared/src /build/shared/src
+COPY server/user-service/src /build/server/user-service/src
 RUN ./gradlew bootJar --no-daemon
 
 # ---- run stage ----
 FROM eclipse-temurin:17-jre-alpine
 WORKDIR /opt/app
-COPY --from=build /build/build/libs/*.jar app.jar
+COPY --from=build /build/server/user-service/build/libs/*.jar app.jar
 EXPOSE 8083
 ENTRYPOINT ["java", "-jar", "/opt/app/app.jar"]

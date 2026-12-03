@@ -8,7 +8,10 @@ import java.util.UUID
 class RemoveFavoriteUseCase(
     private val favoriteRepository: FavoriteRepository,
 ) {
-    fun execute(userId: UUID, objectId: UUID) {
+    fun execute(
+        userId: UUID,
+        objectId: UUID,
+    ) {
         favoriteRepository.delete(userId, objectId)
     }
 }

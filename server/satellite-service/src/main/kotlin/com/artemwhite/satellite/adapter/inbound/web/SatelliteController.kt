@@ -24,7 +24,6 @@ class SatelliteController(
     private val predictPass: PredictPassUseCase,
     private val getTimeline: GetTimelineUseCase,
 ) {
-
     @GetMapping("/{objectId}/position")
     fun position(
         @PathVariable objectId: UUID,
@@ -37,14 +36,15 @@ class SatelliteController(
         @RequestParam(defaultValue = "10.0") minElevation: Double,
         @RequestParam(defaultValue = "86400") window: Long,
         @RequestParam(defaultValue = "60") step: Long,
-    ): List<PassPredictionResponse> = predictPass.execute(
-        objectId,
-        PassQuery.builder()
-            .minElevationDeg(minElevation)
-            .windowSeconds(window)
-            .stepSeconds(step)
-            .build(),
-    ).map { it.toResponse() }
+    ): List<PassPredictionResponse> =
+        predictPass.execute(
+            objectId,
+            PassQuery.builder()
+                .minElevationDeg(minElevation)
+                .windowSeconds(window)
+                .stepSeconds(step)
+                .build(),
+        ).map { it.toResponse() }
 
     @GetMapping("/{objectId}/timeline")
     fun timeline(

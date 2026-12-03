@@ -23,17 +23,17 @@ import org.junit.jupiter.api.Test
 import java.util.UUID
 
 class SpaceObjectControllerTest {
-
     private val repository = FakeSpaceObjectRepository()
     private val clock = Clock { NOW }
-    private val controller = SpaceObjectController(
-        SearchObjectsUseCase(repository),
-        GetObjectUseCase(repository),
-        CreateObjectUseCase(repository, clock),
-        CategorizeObjectUseCase(repository, clock),
-        UpdateObjectStatusUseCase(repository, clock),
-        DeleteObjectUseCase(repository),
-    )
+    private val controller =
+        SpaceObjectController(
+            SearchObjectsUseCase(repository),
+            GetObjectUseCase(repository),
+            CreateObjectUseCase(repository, clock),
+            CategorizeObjectUseCase(repository, clock),
+            UpdateObjectStatusUseCase(repository, clock),
+            DeleteObjectUseCase(repository),
+        )
 
     @Test
     fun `search returns a page of responses`() {
@@ -66,14 +66,15 @@ class SpaceObjectControllerTest {
 
     @Test
     fun `create maps request and returns an ACTIVE object`() {
-        val request = CreateObjectRequest(
-            name = "Hubble",
-            category = ObjectCategory.SATELLITE,
-            subcategory = null,
-            description = "Space telescope",
-            sourceId = "20580",
-            sourceType = SourceType.NASA_HORIZONS,
-        )
+        val request =
+            CreateObjectRequest(
+                name = "Hubble",
+                category = ObjectCategory.SATELLITE,
+                subcategory = null,
+                description = "Space telescope",
+                sourceId = "20580",
+                sourceType = SourceType.NASA_HORIZONS,
+            )
 
         val response = controller.create(request)
 
@@ -87,10 +88,11 @@ class SpaceObjectControllerTest {
         val obj = satellite()
         repository.save(obj)
 
-        val response = controller.categorize(
-            obj.id,
-            CategorizeRequest(ObjectCategory.STAR, null),
-        )
+        val response =
+            controller.categorize(
+                obj.id,
+                CategorizeRequest(ObjectCategory.STAR, null),
+            )
 
         assertThat(response.category).isEqualTo(ObjectCategory.STAR)
         assertThat(response.subcategory).isNull()
@@ -101,10 +103,11 @@ class SpaceObjectControllerTest {
         val obj = satellite()
         repository.save(obj)
 
-        val response = controller.updateStatus(
-            obj.id,
-            UpdateStatusRequest(ObjectStatus.DECAYED),
-        )
+        val response =
+            controller.updateStatus(
+                obj.id,
+                UpdateStatusRequest(ObjectStatus.DECAYED),
+            )
 
         assertThat(response.status).isEqualTo(ObjectStatus.DECAYED)
     }

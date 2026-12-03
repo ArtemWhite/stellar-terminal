@@ -9,7 +9,6 @@ import org.junit.jupiter.api.Test
 import java.util.UUID
 
 class GetUserUseCaseTest {
-
     private val repository = FakeUserRepository()
     private val useCase = GetUserUseCase(repository)
 

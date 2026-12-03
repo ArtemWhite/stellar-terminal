@@ -10,7 +10,6 @@ import java.time.ZonedDateTime
 
 @Component
 class TleParser {
-
     data class Elements(
         val noradId: Int,
         val epoch: Instant,
@@ -21,7 +20,11 @@ class TleParser {
         val meanMotionRevPerDay: Double,
     )
 
-    fun toActiveTle(line1: String, line2: String, fetchedAt: Instant): ActiveTle {
+    fun toActiveTle(
+        line1: String,
+        line2: String,
+        fetchedAt: Instant,
+    ): ActiveTle {
         val elements = parseElements(line1, line2)
         return ActiveTle(
             noradId = elements.noradId,
@@ -29,7 +32,10 @@ class TleParser {
         )
     }
 
-    fun parseElements(line1: String, line2: String): Elements {
+    fun parseElements(
+        line1: String,
+        line2: String,
+    ): Elements {
         val l1 = line1.trim()
         val l2 = line2.trim()
         if (l1.length < 69 || l2.length < 69) {
@@ -39,8 +45,9 @@ class TleParser {
             throw InvalidTleException("TLE line numbers must be '1' and '2'")
         }
 
-        val noradId = l1.substring(2, 7).trim().toIntOrNull()
-            ?: throw InvalidTleException("invalid NORAD id in TLE line 1")
+        val noradId =
+            l1.substring(2, 7).trim().toIntOrNull()
+                ?: throw InvalidTleException("invalid NORAD id in TLE line 1")
         val meanMotion = parseField(l2, 52, 63, "mean motion")
         if (meanMotion <= 0.0) {
             throw InvalidTleException("mean motion must be positive, got $meanMotion")
@@ -57,15 +64,22 @@ class TleParser {
         )
     }
 
-    private fun parseField(line: String, from: Int, until: Int, name: String): Double =
+    private fun parseField(
+        line: String,
+        from: Int,
+        until: Int,
+        name: String,
+    ): Double =
         line.substring(from, until).trim().toDoubleOrNull()
             ?: throw InvalidTleException("invalid $name in TLE line 2")
 
     private fun parseEpoch(line: String): Instant {
-        val epochYear = line.substring(18, 20).trim().toIntOrNull()
-            ?: throw InvalidTleException("invalid epoch year in TLE line 1")
-        val epochDay = line.substring(20, 32).trim().toDoubleOrNull()
-            ?: throw InvalidTleException("invalid epoch day in TLE line 1")
+        val epochYear =
+            line.substring(18, 20).trim().toIntOrNull()
+                ?: throw InvalidTleException("invalid epoch year in TLE line 1")
+        val epochDay =
+            line.substring(20, 32).trim().toDoubleOrNull()
+                ?: throw InvalidTleException("invalid epoch day in TLE line 1")
         val fullYear = if (epochYear < 57) 2000 + epochYear else 1900 + epochYear
         val startOfYear = ZonedDateTime.of(fullYear, 1, 1, 0, 0, 0, 0, ZoneOffset.UTC).toInstant()
         val secondsSinceNewYear = (epochDay - 1.0) * 86_400.0

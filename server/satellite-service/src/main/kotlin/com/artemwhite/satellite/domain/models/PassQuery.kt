@@ -22,13 +22,16 @@ data class PassQuery(
         private var stepSeconds: Long = 60L
 
         fun minElevationDeg(value: Double): Builder = apply { minElevationDeg = value }
+
         fun windowSeconds(value: Long): Builder = apply { windowSeconds = value }
+
         fun stepSeconds(value: Long): Builder = apply { stepSeconds = value }
 
-        fun build(): PassQuery = PassQuery(
-            minElevationDeg = minElevationDeg,
-            windowSeconds = windowSeconds,
-            stepSeconds = stepSeconds,
-        )
+        fun build(): PassQuery =
+            PassQuery(
+                minElevationDeg = minElevationDeg,
+                windowSeconds = windowSeconds,
+                stepSeconds = stepSeconds,
+            )
     }
 }

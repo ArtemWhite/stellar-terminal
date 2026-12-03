@@ -7,5 +7,8 @@ import org.springframework.data.jpa.repository.JpaRepository
 import java.util.UUID
 
 interface VisualizationPresetJpaRepository : JpaRepository<VisualizationPresetEntity, UUID> {
-    fun findByUserIdOrderByIdAsc(userId: UUID, pageable: Pageable): Page<VisualizationPresetEntity>
+    fun findByUserIdOrderByIdAsc(
+        userId: UUID,
+        pageable: Pageable,
+    ): Page<VisualizationPresetEntity>
 }

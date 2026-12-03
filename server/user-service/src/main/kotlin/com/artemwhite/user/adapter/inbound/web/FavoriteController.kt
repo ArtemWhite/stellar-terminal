@@ -27,7 +27,6 @@ class FavoriteController(
     private val removeFavorite: RemoveFavoriteUseCase,
     private val listFavorites: ListFavoritesUseCase,
 ) {
-
     @GetMapping
     fun list(
         @PathVariable userId: UUID,
@@ -38,12 +37,17 @@ class FavoriteController(
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    fun add(@PathVariable userId: UUID, @Valid @RequestBody request: AddFavoriteRequest): FavoriteResponse =
-        addFavorite.execute(userId, request.objectId).toResponse()
+    fun add(
+        @PathVariable userId: UUID,
+        @Valid @RequestBody request: AddFavoriteRequest,
+    ): FavoriteResponse = addFavorite.execute(userId, request.objectId).toResponse()
 
     @DeleteMapping("/{objectId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    fun remove(@PathVariable userId: UUID, @PathVariable objectId: UUID) {
+    fun remove(
+        @PathVariable userId: UUID,
+        @PathVariable objectId: UUID,
+    ) {
         removeFavorite.execute(userId, objectId)
     }
 

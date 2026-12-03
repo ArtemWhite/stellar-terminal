@@ -36,12 +36,19 @@ class SpaceObject(
         requireValidSubcategory(this.category, this.subcategory)
     }
 
-    fun changeStatus(newStatus: ObjectStatus, now: Instant) {
+    fun changeStatus(
+        newStatus: ObjectStatus,
+        now: Instant,
+    ) {
         status = newStatus
         updatedAt = now
     }
 
-    fun recategorize(newCategory: ObjectCategory, newSubcategory: SatelliteSubcategory?, now: Instant) {
+    fun recategorize(
+        newCategory: ObjectCategory,
+        newSubcategory: SatelliteSubcategory?,
+        now: Instant,
+    ) {
         requireValidSubcategory(newCategory, newSubcategory)
         category = newCategory
         subcategory = if (newCategory == ObjectCategory.SATELLITE) newSubcategory else null
@@ -58,22 +65,26 @@ class SpaceObject(
             sourceId: String,
             sourceType: SourceType,
             now: Instant,
-        ): SpaceObject = SpaceObject(
-            id = id,
-            name = name,
-            category = category,
-            subcategory = subcategory,
-            description = description,
-            sourceId = sourceId,
-            sourceType = sourceType,
-            status = ObjectStatus.ACTIVE,
-            createdAt = now,
-            updatedAt = now,
-        )
+        ): SpaceObject =
+            SpaceObject(
+                id = id,
+                name = name,
+                category = category,
+                subcategory = subcategory,
+                description = description,
+                sourceId = sourceId,
+                sourceType = sourceType,
+                status = ObjectStatus.ACTIVE,
+                createdAt = now,
+                updatedAt = now,
+            )
     }
 }
 
-private fun requireValidSubcategory(category: ObjectCategory, subcategory: SatelliteSubcategory?) {
+private fun requireValidSubcategory(
+    category: ObjectCategory,
+    subcategory: SatelliteSubcategory?,
+) {
     if (category != ObjectCategory.SATELLITE && subcategory != null) {
         throw InvalidCategoryException(category, subcategory)
     }

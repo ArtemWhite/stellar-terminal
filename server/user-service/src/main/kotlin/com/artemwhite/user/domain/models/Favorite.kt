@@ -9,7 +9,10 @@ class Favorite(
     val addedAt: Instant,
 ) {
     companion object {
-        fun create(userId: UUID, objectId: UUID, now: Instant): Favorite =
-            Favorite(userId = userId, objectId = objectId, addedAt = now)
+        fun create(
+            userId: UUID,
+            objectId: UUID,
+            now: Instant,
+        ): Favorite = Favorite(userId = userId, objectId = objectId, addedAt = now)
     }
 }

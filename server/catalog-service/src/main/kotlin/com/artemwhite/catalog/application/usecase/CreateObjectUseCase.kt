@@ -16,18 +16,19 @@ class CreateObjectUseCase(
     private val log = LoggerFactory.getLogger(CreateObjectUseCase::class.java)
 
     fun execute(command: CreateObjectCommand): SpaceObject {
-        val spaceObject = repository.save(
-            SpaceObject.create(
-                id = UUID.randomUUID(),
-                name = command.name,
-                category = command.category,
-                subcategory = command.subcategory,
-                description = command.description,
-                sourceId = command.sourceId,
-                sourceType = command.sourceType,
-                now = clock.now(),
-            ),
-        )
+        val spaceObject =
+            repository.save(
+                SpaceObject.create(
+                    id = UUID.randomUUID(),
+                    name = command.name,
+                    category = command.category,
+                    subcategory = command.subcategory,
+                    description = command.description,
+                    sourceId = command.sourceId,
+                    sourceType = command.sourceType,
+                    now = clock.now(),
+                ),
+            )
         log.info("Created object {} ({})", spaceObject.id, spaceObject.name)
         return spaceObject
     }

@@ -7,7 +7,11 @@ import java.util.UUID
 interface VisualizationPresetRepository {
     fun findById(id: UUID): VisualizationPreset?
 
-    fun findByUser(userId: UUID, page: Int, size: Int): PageResult<VisualizationPreset>
+    fun findByUser(
+        userId: UUID,
+        page: Int,
+        size: Int,
+    ): PageResult<VisualizationPreset>
 
     fun save(preset: VisualizationPreset): VisualizationPreset
 }

@@ -1,0 +1,14 @@
+.git/
+.github/
+.idea/
+*.iml
+.vscode/
+
+**/build/
+**/.gradle/
+**/.kotlin/
+**/node_modules/
+
+# Non-backend parts of the monorepo stay out of the Docker build context.
+client/
+docs/

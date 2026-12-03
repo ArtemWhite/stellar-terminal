@@ -12,7 +12,6 @@ import java.util.Locale
 import java.util.UUID
 
 object SatelliteFixtures {
-
     val NOW: Instant = Instant.parse("2026-01-01T00:00:00Z")
     val LATER: Instant = Instant.parse("2026-01-01T00:05:00Z")
 
@@ -35,20 +34,30 @@ object SatelliteFixtures {
         category: ObjectCategory = ObjectCategory.SATELLITE,
     ): ObjectRef = ObjectRef(objectId = objectId, name = "ISS", category = category)
 
-    fun activeTle(noradId: Int = NORAD_ISS, fetchedAt: Instant = NOW): ActiveTle =
-        ActiveTle(noradId = noradId, tle = tle(noradId, fetchedAt))
+    fun activeTle(
+        noradId: Int = NORAD_ISS,
+        fetchedAt: Instant = NOW,
+    ): ActiveTle = ActiveTle(noradId = noradId, tle = tle(noradId, fetchedAt))
 
-    fun tle(noradId: Int = NORAD_ISS, fetchedAt: Instant = NOW): TleRecord = TleRecord(
-        line1 = line1(noradId),
-        line2 = line2(noradId),
-        epoch = EPOCH,
-        fetchedAt = fetchedAt,
-    )
+    fun tle(
+        noradId: Int = NORAD_ISS,
+        fetchedAt: Instant = NOW,
+    ): TleRecord =
+        TleRecord(
+            line1 = line1(noradId),
+            line2 = line2(noradId),
+            epoch = EPOCH,
+            fetchedAt = fetchedAt,
+        )
 
     val ISS_TLE: TleRecord = tle()
 
     /** Builds a valid 69-character TLE line 1 with each field at its fixed column. */
-    fun line1(noradId: Int = NORAD_ISS, epochYear: Int = 24, epochDay: Double = 100.0): String {
+    fun line1(
+        noradId: Int = NORAD_ISS,
+        epochYear: Int = 24,
+        epochDay: Double = 100.0,
+    ): String {
         val chars = CharArray(69) { ' ' }
         chars[0] = '1'
         noradId.toString().padStart(5, '0').forEachIndexed { i, c -> chars[2 + i] = c }

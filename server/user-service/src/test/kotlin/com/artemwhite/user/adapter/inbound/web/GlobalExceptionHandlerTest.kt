@@ -14,7 +14,6 @@ import org.springframework.http.HttpStatus
 import java.util.UUID
 
 class GlobalExceptionHandlerTest {
-
     private val handler = GlobalExceptionHandler()
 
     @Test

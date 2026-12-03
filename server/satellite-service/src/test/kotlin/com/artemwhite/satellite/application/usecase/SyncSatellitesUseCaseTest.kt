@@ -1,8 +1,10 @@
 package com.artemwhite.satellite.application.usecase
 
+import com.artemwhite.satellite.domain.exceptions.ObjectNotFoundException
 import com.artemwhite.satellite.domain.models.ActiveTle
 import com.artemwhite.satellite.domain.ports.outbound.Clock
 import com.artemwhite.satellite.domain.ports.outbound.EventPublisher
+import com.artemwhite.satellite.domain.ports.outbound.ObjectRegistryClient
 import com.artemwhite.satellite.domain.ports.outbound.PositionCalculator
 import com.artemwhite.satellite.domain.ports.outbound.TleProvider
 import com.artemwhite.satellite.testutil.FakeObjectRegistryClient
@@ -11,15 +13,15 @@ import com.artemwhite.satellite.testutil.SatelliteFixtures.NOW
 import com.artemwhite.satellite.testutil.SatelliteFixtures.SAMPLE_POSITION
 import com.artemwhite.satellite.testutil.SatelliteFixtures.activeTle
 import com.artemwhite.satellite.testutil.SatelliteFixtures.satellite
+import com.artemwhite.shared.model.ObjectRef
 import com.artemwhite.shared.model.SatelliteEvent
 import com.artemwhite.shared.model.enums.EventType
 import com.artemwhite.shared.model.enums.ObjectStatus
-import java.util.UUID
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
+import java.util.UUID
 
 class SyncSatellitesUseCaseTest {
-
     private val repository = FakeSatelliteRepository()
     private val registry = FakeObjectRegistryClient()
     private val clock = Clock { NOW }
@@ -27,13 +29,17 @@ class SyncSatellitesUseCaseTest {
 
     private val okCalculator = PositionCalculator { _, _ -> SAMPLE_POSITION }
 
-    private fun useCase(tles: List<ActiveTle>, calculator: PositionCalculator) = SyncSatellitesUseCase(
+    private fun useCase(
+        tles: List<ActiveTle>,
+        calculator: PositionCalculator,
+    ) = SyncSatellitesUseCase(
         repository = repository,
         tleProvider = TleProvider { tles },
         calculator = calculator,
         registry = registry,
         eventPublisher = EventPublisher { published += it },
         clock = clock,
+        parallelism = 8,
     )
 
     @Test
@@ -50,8 +56,8 @@ class SyncSatellitesUseCaseTest {
         assertThat(report.decayed).isZero()
         assertThat(repository.findTle(sat1.objectId)).isNotNull
         assertThat(repository.findTle(sat2.objectId)).isNotNull
-        assertThat(repository.findSnapshots(sat1.objectId)).hasSize(1)
-        assertThat(repository.findSnapshots(sat2.objectId)).hasSize(1)
+        assertThat(repository.findSnapshots(sat1.objectId, 0, 10).items).hasSize(1)
+        assertThat(repository.findSnapshots(sat2.objectId, 0, 10).items).hasSize(1)
     }
 
     @Test
@@ -94,10 +100,11 @@ class SyncSatellitesUseCaseTest {
         repository.saveSatellite(ok)
         repository.saveSatellite(bad)
 
-        val calculator = PositionCalculator { tle, _ ->
-            if (tle.line1.contains("25545")) throw RuntimeException("boom")
-            SAMPLE_POSITION
-        }
+        val calculator =
+            PositionCalculator { tle, _ ->
+                if (tle.line1.contains("25545")) throw RuntimeException("boom")
+                SAMPLE_POSITION
+            }
 
         val report = useCase(listOf(activeTle(25544), activeTle(25545)), calculator).sync()
 
@@ -106,7 +113,67 @@ class SyncSatellitesUseCaseTest {
         assertThat(report.decayed).isZero()
         // Propagate runs before persist, so the malformed TLE is never stored.
         assertThat(repository.findTle(bad.objectId)).isNull()
-        assertThat(repository.findSnapshots(bad.objectId)).isEmpty()
+        assertThat(repository.findSnapshots(bad.objectId, 0, 10).items).isEmpty()
         assertThat(repository.findTle(ok.objectId)).isNotNull
+    }
+
+    @Test
+    fun `aborts sync without decaying anything when the TLE source is unavailable`() {
+        val tracked = satellite(UUID.randomUUID(), 25544)
+        repository.saveSatellite(tracked)
+
+        val failing =
+            SyncSatellitesUseCase(
+                repository = repository,
+                tleProvider = TleProvider { throw RuntimeException("CelesTrak down") },
+                calculator = okCalculator,
+                registry = registry,
+                eventPublisher = EventPublisher { published += it },
+                clock = clock,
+                parallelism = 8,
+            )
+
+        val report = failing.sync()
+
+        assertThat(report.updated).isZero()
+        assertThat(report.failed).isZero()
+        assertThat(report.decayed).isZero()
+        assertThat(repository.findSatellite(tracked.objectId)!!.status).isEqualTo(ObjectStatus.ACTIVE)
+        assertThat(registry.statusUpdates).isEmpty()
+        assertThat(published).isEmpty()
+    }
+
+    @Test
+    fun `isolates a failed registry update so it does not crash the sync`() {
+        val missing = satellite(UUID.randomUUID(), 25545)
+        repository.saveSatellite(missing)
+        val failingRegistry =
+            object : ObjectRegistryClient {
+                override fun getObject(objectId: UUID): ObjectRef = throw ObjectNotFoundException(objectId)
+
+                override fun updateStatus(
+                    objectId: UUID,
+                    status: ObjectStatus,
+                ) {
+                    throw RuntimeException("registry down")
+                }
+            }
+
+        val useCaseWithFailingRegistry =
+            SyncSatellitesUseCase(
+                repository = repository,
+                tleProvider = TleProvider { emptyList() },
+                calculator = okCalculator,
+                registry = failingRegistry,
+                eventPublisher = EventPublisher { published += it },
+                clock = clock,
+                parallelism = 8,
+            )
+
+        val report = useCaseWithFailingRegistry.sync()
+
+        assertThat(report.failed).isEqualTo(1)
+        assertThat(report.decayed).isZero()
+        assertThat(repository.findSatellite(missing.objectId)!!.status).isEqualTo(ObjectStatus.DECAYED)
     }
 }

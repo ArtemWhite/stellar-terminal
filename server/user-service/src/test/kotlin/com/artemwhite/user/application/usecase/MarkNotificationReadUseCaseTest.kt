@@ -9,7 +9,6 @@ import org.junit.jupiter.api.Test
 import java.util.UUID
 
 class MarkNotificationReadUseCaseTest {
-
     private val repository = FakeNotificationRepository()
     private val useCase = MarkNotificationReadUseCase(repository)
 

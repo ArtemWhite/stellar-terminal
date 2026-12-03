@@ -5,7 +5,6 @@ import org.junit.jupiter.api.Test
 import java.time.Instant
 
 class SystemClockTest {
-
     private val clock = SystemClock()
 
     @Test

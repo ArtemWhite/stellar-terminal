@@ -5,14 +5,13 @@ import com.artemwhite.satellite.testutil.SatelliteFixtures.NORAD_ISS
 import com.artemwhite.satellite.testutil.SatelliteFixtures.NOW
 import com.artemwhite.satellite.testutil.SatelliteFixtures.line1
 import com.artemwhite.satellite.testutil.SatelliteFixtures.line2
-import java.time.Instant
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.assertj.core.api.Assertions.within
 import org.junit.jupiter.api.Test
+import java.time.Instant
 
 class TleParserTest {
-
     private val parser = TleParser()
 
     @Test

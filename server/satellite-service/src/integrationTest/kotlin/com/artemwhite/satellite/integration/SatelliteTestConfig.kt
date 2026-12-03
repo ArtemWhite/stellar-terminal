@@ -8,10 +8,10 @@ import com.artemwhite.satellite.domain.ports.outbound.TleProvider
 import com.artemwhite.shared.model.ObjectRef
 import com.artemwhite.shared.model.SatelliteEvent
 import com.artemwhite.shared.model.enums.ObjectStatus
-import java.util.UUID
 import org.springframework.boot.test.context.TestConfiguration
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Primary
+import java.util.UUID
 
 /**
  * Replaces the outbound HTTP ports with in-memory stubs for the integration
@@ -20,15 +20,16 @@ import org.springframework.context.annotation.Primary
  */
 @TestConfiguration
 class SatelliteTestConfig {
-
     class StubObjectRegistryClient : ObjectRegistryClient {
         val objects = LinkedHashMap<UUID, ObjectRef>()
         val statusUpdates = mutableListOf<Pair<UUID, ObjectStatus>>()
 
-        override fun getObject(objectId: UUID): ObjectRef =
-            objects[objectId] ?: throw ObjectNotFoundException(objectId)
+        override fun getObject(objectId: UUID): ObjectRef = objects[objectId] ?: throw ObjectNotFoundException(objectId)
 
-        override fun updateStatus(objectId: UUID, status: ObjectStatus) {
+        override fun updateStatus(
+            objectId: UUID,
+            status: ObjectStatus,
+        ) {
             statusUpdates += objectId to status
         }
     }

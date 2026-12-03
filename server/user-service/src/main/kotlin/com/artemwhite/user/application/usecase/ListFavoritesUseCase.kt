@@ -1,10 +1,10 @@
 package com.artemwhite.user.application.usecase
 
+import com.artemwhite.shared.model.ObjectRef
 import com.artemwhite.user.domain.models.Favorite
 import com.artemwhite.user.domain.models.PageResult
 import com.artemwhite.user.domain.ports.outbound.FavoriteRepository
 import com.artemwhite.user.domain.ports.outbound.ObjectRegistryClient
-import com.artemwhite.shared.model.ObjectRef
 import org.springframework.stereotype.Service
 import java.util.UUID
 
@@ -15,7 +15,11 @@ class ListFavoritesUseCase(
     private val favoriteRepository: FavoriteRepository,
     private val registry: ObjectRegistryClient,
 ) {
-    fun execute(userId: UUID, page: Int, size: Int): PageResult<ResolvedFavorite> {
+    fun execute(
+        userId: UUID,
+        page: Int,
+        size: Int,
+    ): PageResult<ResolvedFavorite> {
         val result = favoriteRepository.findByUser(userId, page, size)
         return PageResult(
             items = result.items.map { ResolvedFavorite(it, registry.getObject(it.objectId)) },

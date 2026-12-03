@@ -14,7 +14,6 @@ import org.junit.jupiter.api.Test
 import java.util.UUID
 
 class AddFavoriteUseCaseTest {
-
     private val repository = FakeFavoriteRepository()
     private val registry = FakeObjectRegistryClient()
     private val clock = Clock { NOW }

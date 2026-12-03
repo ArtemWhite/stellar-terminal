@@ -17,7 +17,6 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 
 class SatelliteWebMapperTest {
-
     @Test
     fun `maps a request DTO to a command`() {
         val request = RegisterSatelliteRequest(ISS_OBJECT_ID, NORAD_ISS)

@@ -10,9 +10,13 @@ import java.util.UUID
 class RemoveObjectFromCollectionUseCase(
     private val collectionRepository: CollectionRepository,
 ) {
-    fun execute(collectionId: UUID, objectId: UUID): Collection {
-        val collection = collectionRepository.findById(collectionId)
-            ?: throw CollectionNotFoundException(collectionId)
+    fun execute(
+        collectionId: UUID,
+        objectId: UUID,
+    ): Collection {
+        val collection =
+            collectionRepository.findById(collectionId)
+                ?: throw CollectionNotFoundException(collectionId)
         collection.removeObject(objectId)
         return collectionRepository.save(collection)
     }

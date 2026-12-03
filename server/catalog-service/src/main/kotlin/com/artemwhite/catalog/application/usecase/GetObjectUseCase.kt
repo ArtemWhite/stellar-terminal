@@ -7,10 +7,8 @@ import org.springframework.stereotype.Service
 import java.util.UUID
 
 @Service
-class GetObjectUseCase
-    (
-    private val repository: SpaceObjectRepository
+class GetObjectUseCase(
+    private val repository: SpaceObjectRepository,
 ) {
-    fun execute(id: UUID): SpaceObject =
-        repository.findById(id) ?: throw ObjectNotFoundException(id)
+    fun execute(id: UUID): SpaceObject = repository.findById(id) ?: throw ObjectNotFoundException(id)
 }

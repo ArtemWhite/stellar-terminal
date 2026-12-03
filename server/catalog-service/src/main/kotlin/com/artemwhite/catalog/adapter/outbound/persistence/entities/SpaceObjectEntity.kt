@@ -18,34 +18,25 @@ import java.util.UUID
 class SpaceObjectEntity(
     @Id
     val id: UUID,
-
     @Column(nullable = false)
     var name: String,
-
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     var category: ObjectCategory,
-
     @Enumerated(EnumType.STRING)
     var subcategory: SatelliteSubcategory?,
-
     @Column(nullable = false)
     var description: String,
-
     @Column(nullable = false)
     var sourceId: String,
-
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     var sourceType: SourceType,
-
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     var status: ObjectStatus,
-
     @Column(nullable = false)
     var createdAt: Instant,
-
     @Column(nullable = false)
     var updatedAt: Instant,
 )

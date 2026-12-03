@@ -153,12 +153,13 @@
       <span class="prompt">$</span> target: server · catalog + satellite + user · spring boot 4<span class="cursor"></span>
     </div>
     <h1>Архитектура OrbitWatch</h1>
-    <p class="lede">Полная карта серверной части — три микросервиса, общая библиотека контрактов, межсервисные вызовы и схема БД. По этой карте пишется весь backend.</p>
+    <p class="lede">Полная карта серверной части — три микросервиса, общая библиотека контрактов, межсервисные вызовы (gRPC + Kafka) и схема БД. По этой карте пишется весь backend.</p>
     <div class="meta">
       <span class="chip">стек: <b>Kotlin + Spring Boot 4</b></span>
       <span class="chip">архитектура: <b>hexagonal · microservices</b></span>
       <span class="chip">БД: <b>PostgreSQL + Liquibase</b></span>
-      <span class="chip">связь: <b>REST + события</b></span>
+      <span class="chip">связь: <b>REST · gRPC · Kafka</b></span>
+      <span class="chip">async: <b>coroutines</b></span>
       <span class="chip">источник: <b>CelesTrak</b></span>
     </div>
   </div>
@@ -176,9 +177,13 @@
     <a href="#satellite"><span class="n">06</span> satellite-service</a>
     <a href="#user"><span class="n">07</span> user-service</a>
     <a href="#flows"><span class="n">08</span> Потоки</a>
-    <a href="#data"><span class="n">09</span> Схема БД</a>
-    <a href="#api"><span class="n">10</span> REST API</a>
-    <a href="#deploy"><span class="n">11</span> Запуск</a>
+    <a href="#newfiles"><span class="n">09</span> Новые файлы</a>
+    <a href="#reliability"><span class="n">10</span> Надёжность и async</a>
+    <a href="#data"><span class="n">11</span> Схема БД</a>
+    <a href="#api"><span class="n">12</span> REST API</a>
+    <a href="#tests"><span class="n">13</span> Тесты</a>
+    <a href="#ktlint"><span class="n">14</span> KtLint</a>
+    <a href="#deploy"><span class="n">15</span> Запуск</a>
   </nav>
 
   <!-- 00 -->
@@ -188,9 +193,10 @@
     <ul>
       <li><b>Полный сервер</b> — три сервиса: <code>catalog-service</code>, <code>satellite-service</code>, <code>user-service</code>. Каждый — свой репозиторий, свой порт, своя схема БД.</li>
       <li><b>Общий контракт</b> — библиотека <code>shared</code> (<code>com.artemwhite:shared</code>): общие enum'ы, ссылки на объекты, события и структура ошибок. Сервисы зависят от неё на этапе компиляции.</li>
-      <li><b>Связь между сервисами</b> — синхронно через REST, асинхронно через события (порт скрывает транспорт).</li>
-      <li><b>Каждый сервис</b> — внутренне гексагональный: <code>domain</code> (чистый Kotlin) + <code>application</code> (use cases) + <code>web</code>/<code>persistence</code>/<code>outbound</code> (адаптеры).</li>
+      <li><b>Связь между сервисами</b> — синхронно через gRPC (catalog — сервер на <code>:9090</code>), асинхронно через Kafka (топик <code>satellite-events</code>). Порт скрывает транспорт: <code>ObjectRegistryClient</code> / <code>EventPublisher</code>.</li>
+      <li><b>Каждый сервис</b> — внутренне гексагональный: <code>domain</code> (чистый Kotlin) + <code>application</code> (use cases) + адаптеры (<code>web</code>, <code>grpc</code>, <code>kafka</code>, <code>scheduler</code>, <code>persistence</code>, <code>outbound</code>).</li>
       <li><b>Пагинация</b> — единый тип <code>PageResult&lt;T&gt;</code> в домене каждого сервиса; контроллеры принимают <code>page</code>/<code>size</code> и зажимают <code>size ∈ [1, 100]</code>.</li>
+      <li><b>Надёжность</b> — межсервисные gRPC-вызовы с deadline и retry (<code>GrpcCall</code>), внешний источник CelesTrak с таймаутом, graceful shutdown при остановке.</li>
     </ul>
     <div class="note"><b>Границы ответственности</b> — <code>catalog</code> отвечает «что это за объект» (реестр, категории, статус). <code>satellite</code> — «где он сейчас» (TLE, орбиты, пролёты, события схода). <code>user</code> — «кто и что сохранил» (пользователи, избранное/коллекции, уведомления, пресеты).</div>
   </section>
@@ -205,11 +211,12 @@
 flowchart TB
   U["👤 Гость / Пользователь / Админ"]
   C["🖥 client (stellar-terminal)"]
-  CAT["catalog-service :8080<br/>реестр объектов + статусы"]
+  CAT["catalog-service :8080 · gRPC :9090<br/>реестр объектов + статусы"]
   SAT["satellite-service :8082<br/>TLE · орбиты · пролёты"]
   USR["user-service :8083<br/>users · избранное · уведомления"]
-  SH[("shared<br/>enum · DTO · события")]
+  SH[("shared<br/>enum · DTO · события · proto")]
   DB[("PostgreSQL<br/>3 базы данных")]
+  KF[("Kafka<br/>topic: satellite-events")]
   CEL["CelesTrak<br/>TLE (активные спутники)"]
 
   U --> C
@@ -224,11 +231,12 @@ flowchart TB
   SAT -->|"depends"| SH
   USR -->|"depends"| SH
   C -->|"depends"| SH
-  SAT -->|"PATCH статус"| CAT
-  USR -->|"resolve объектов"| CAT
-  SAT -.->|"события статусов"| USR
+  SAT -->|"gRPC GetObject / UpdateStatus"| CAT
+  USR -->|"gRPC GetObject"| CAT
+  SAT -.->|"produce"| KF
+  KF -.->|"consume"| USR
       </pre></div>
-      <figcaption>Клиент ходит во все три сервиса. Между сервисами: satellite → catalog (обновляет статус), satellite → user (события), user → catalog (резолвит избранное). Единственный внешний источник данных — CelesTrak (TLE), его использует только satellite-service.</figcaption>
+      <figcaption>Клиент ходит во все три сервиса по REST. Между сервисами: gRPC — satellite → catalog (<code>GetObject</code>/<code>UpdateStatus</code>) и user → catalog (<code>GetObject</code>); Kafka — satellite публикует события статусов в топик <code>satellite-events</code>, user их потребляет. Единственный внешний источник данных — CelesTrak (TLE).</figcaption>
     </figure>
   </section>
 
@@ -278,31 +286,33 @@ cd shared && git add . && git commit -m "..." && git push</pre>
 %%{init: {"theme": "dark"}}%%
 flowchart LR
   subgraph CAT["catalog-service"]
-    CAPI["PATCH /api/v1/objects/{id}/status<br/>GET /api/v1/objects/{id}"]
+    GS["ObjectRegistryGrpcService<br/>GetObject / UpdateStatus<br/>(Netty :9090)"]
   end
   subgraph SAT["satellite-service"]
-    SAPI["ObjectRegistryClient (CatalogRestClient)<br/>→ PATCH статус"]
-    EVT["EventPublisher (EventHttpPublisher)<br/>→ событие статуса"]
+    SAPI["CatalogGrpcClient<br/>→ getObject / updateStatus"]
+    EVT["KafkaEventPublisher<br/>→ событие статуса"]
   end
   subgraph USR["user-service"]
-    UAPI["ObjectRegistryClient (CatalogRestClient)<br/>→ resolve объектов"]
-    RECV["EventController<br/>← приём событий"]
+    UAPI["CatalogGrpcClient<br/>→ getObject"]
+    RECV["SatelliteEventKafkaListener<br/>← consume"]
   end
+  KF[("Kafka<br/>satellite-events")]
 
-  SAPI -->|"PATCH статус (REST)"| CAPI
-  UAPI -->|"GET объектов (REST)"| CAPI
-  EVT -.->|"POST /api/v1/events (событие)"| RECV
+  SAPI -->|"gRPC GetObject / UpdateStatus"| GS
+  UAPI -->|"gRPC GetObject"| GS
+  EVT -.->|"produce"| KF
+  KF -.->|"consume"| RECV
       </pre></div>
-      <figcaption>Три межсервисные связи. Все внешние вызовы идут через порты (интерфейсы), а REST-детали скрыты за <code>CatalogRestClient</code>/<code>EventHttpPublisher</code> (Anti-Corruption Layer): транспорт можно заменить на брокер, не трогая use cases.</figcaption>
+      <figcaption>Три межсервисные связи: две синхронные по gRPC (satellite→catalog и user→catalog) и одна асинхронная по Kafka (satellite→user). Транспорт скрыт за портами и адаптерами <code>CatalogGrpcClient</code>/<code>KafkaEventPublisher</code> (Anti-Corruption Layer) — use cases не знают про gRPC и Kafka.</figcaption>
     </figure>
     <h3>Кто кого вызывает</h3>
     <div class="tablewrap">
       <table>
         <thead><tr><th>Откуда</th><th>Куда</th><th>Зачем</th><th>Тип</th></tr></thead>
         <tbody>
-          <tr><td>satellite-service</td><td>catalog-service</td><td>обновить статус объекта (DECAYED/ACTIVE), подтвердить, что это спутник</td><td>REST (синхр.)</td></tr>
-          <tr><td>satellite-service</td><td>user-service</td><td>сообщить о событии (сход с орбиты, пролёт) → уведомления</td><td>событие (асинхр.)</td></tr>
-          <tr><td>user-service</td><td>catalog-service</td><td>резолвить имена/категории избранных объектов</td><td>REST (синхр.)</td></tr>
+          <tr><td>satellite-service</td><td>catalog-service</td><td><code>GetObject</code> (подтвердить, что это спутник) и <code>UpdateStatus</code> (DECAYED/ACTIVE)</td><td>gRPC (синхр.)</td></tr>
+          <tr><td>satellite-service</td><td>user-service</td><td>опубликовать событие (сход с орбиты, пролёт) → уведомления</td><td>Kafka (асинхр.)</td></tr>
+          <tr><td>user-service</td><td>catalog-service</td><td><code>GetObject</code> — резолвить имена/категории избранных объектов</td><td>gRPC (синхр.)</td></tr>
           <tr><td>client</td><td>все три</td><td>UI-запросы</td><td>REST</td></tr>
         </tbody>
       </table>
@@ -381,6 +391,7 @@ classDiagram
       </pre></div>
       <figcaption>shared содержит только типы, без логики и без фреймворков. Каждый сервис добавляет свою модель поверх, а эти типы импортирует как <code>com.artemwhite.shared.*</code>.</figcaption>
     </figure>
+    <div class="note"><b>gRPC-контракт (лабы №2–№3)</b> — <code>shared/src/main/proto/object_registry.proto</code> описывает сервис <code>ObjectRegistryService</code> с RPC <code>GetObject</code>/<code>UpdateStatus</code>, enum'ы <code>ObjectStatus</code>/<code>ObjectCategory</code> и сообщение <code>ObjectRef</code>. Сгенерированные классы плюс <code>GrpcCall</code> (retry + deadline) и <code>GrpcMappings</code> (<code>toGrpc</code>/<code>toDomain</code>) живут в <code>com.artemwhite.shared.grpc</code>.</div>
   </section>
 
   <!-- 05 -->
@@ -521,6 +532,14 @@ classDiagram
   class RequestLoggingFilter {
     +doFilterInternal(...)
   }
+  class ObjectRegistryGrpcService {
+    +getObject(request, observer)
+    +updateStatus(request, observer)
+  }
+  class GrpcServerConfiguration {
+    +grpcServer() Server
+    +start() / stop() SmartLifecycle
+  }
   class CreateObjectRequest {
     +name String
     +category ObjectCategory
@@ -587,8 +606,10 @@ classDiagram
   SpaceObjectRepositoryAdapter --> SpaceObjectMapper
   SpaceObjectJpaRepository --> SpaceObjectEntity
   SpaceObjectMapper --> SpaceObjectEntity
+  ObjectRegistryGrpcService --> GetObjectUseCase
+  ObjectRegistryGrpcService --> UpdateObjectStatusUseCase
       </pre></div>
-      <figcaption>Входящий слой: контроллер + <code>GlobalExceptionHandler</code> + <code>RequestLoggingFilter</code> (correlation id через <code>X-Request-Id</code>). Исходящий: <code>SpaceObjectRepositoryAdapter</code> реализует порт на JPA + <code>Specification</code>.</figcaption>
+      <figcaption>Входящий слой: REST-контроллер + gRPC-сервер (<code>ObjectRegistryGrpcService</code> на <code>:9090</code>, поднимается <code>GrpcServerConfiguration</code>) + <code>GlobalExceptionHandler</code> + <code>RequestLoggingFilter</code> (correlation id через <code>X-Request-Id</code>). Исходящий: <code>SpaceObjectRepositoryAdapter</code> реализует порт на JPA + <code>Specification</code>.</figcaption>
     </figure>
     <div class="patterns">
       <b>Паттерны</b> — <span class="p">Factory Method</span>: <code>SpaceObject.create(...)</code>. <span class="p">Specification</span>: <code>SpaceObjectSpecifications.from(filter)</code>. <span class="p">Repository</span>: порт <code>SpaceObjectRepository</code> + JPA-адаптер.
@@ -831,13 +852,20 @@ classDiagram
     +fetchActiveSatellites() List
     +parseResponse(body, fetchedAt) List
   }
-  class CatalogRestClient {
+  class CatalogGrpcClient {
     +getObject(id) ObjectRef
     +updateStatus(id, status)
-    +parseObjectRef(body) ObjectRef
+    +translate(e) ObjectNotFoundException
+    +shutdown()
   }
-  class EventHttpPublisher {
+  class KafkaEventPublisher {
     +publish(event)
+  }
+  class KafkaProducerConfiguration {
+    +kafkaTemplate() KafkaTemplate
+  }
+  class SatelliteSyncScheduler {
+    +runSync()
   }
   class SatelliteRepositoryAdapter {
     +findSatellite()
@@ -871,18 +899,19 @@ classDiagram
   CelesTrakClient ..|> TleProvider
   CelesTrakClient --> TleParser
   CelesTrakClient --> Clock
-  CatalogRestClient ..|> ObjectRegistryClient
-  EventHttpPublisher ..|> EventPublisher
+  CatalogGrpcClient ..|> ObjectRegistryClient
+  KafkaEventPublisher ..|> EventPublisher
+  SatelliteSyncScheduler --> SyncSatellitesUseCase
   SatelliteRepositoryAdapter ..|> SatelliteRepository
   SatelliteRepositoryAdapter --> SatelliteJpaRepository
   SatelliteRepositoryAdapter --> TleRecordJpaRepository
   SatelliteRepositoryAdapter --> OrbitSnapshotJpaRepository
   SatelliteRepositoryAdapter --> SatellitePersistenceMapper
       </pre></div>
-      <figcaption><code>Sgp4Calculator</code> — ручной расчёт орбиты (без Orekit) поверх распарсенных <code>TleParser.Elements</code>. <code>CatalogRestClient</code> и <code>EventHttpPublisher</code> — REST-адаптеры (ACL), реализующие порты связи с соседними сервисами.</figcaption>
+      <figcaption><code>Sgp4Calculator</code> — ручной расчёт орбиты (без Orekit) поверх распарсенных <code>TleParser.Elements</code>. <code>CatalogGrpcClient</code> (gRPC-клиент с retry/deadline) и <code>KafkaEventPublisher</code> — адаптеры (ACL) портов связи; <code>SatelliteSyncScheduler</code> запускает синк по <code>@Scheduled</code>.</figcaption>
     </figure>
     <div class="patterns">
-      <b>Паттерны</b> — <span class="p">Builder</span>: <code>PassQuery.Builder</code>. <span class="p">Factory Method</span>: <code>Satellite.create(...)</code>. <span class="p">Proxy / ACL</span>: <code>CatalogRestClient</code> → порт <code>ObjectRegistryClient</code>.
+      <b>Паттерны</b> — <span class="p">Builder</span>: <code>PassQuery.Builder</code>. <span class="p">Factory Method</span>: <code>Satellite.create(...)</code>. <span class="p">Proxy / ACL</span>: <code>CatalogGrpcClient</code> → порт <code>ObjectRegistryClient</code>. <span class="p">Retry</span>: <code>GrpcCall.withRetry</code>.
     </div>
   </section>
 
@@ -1292,9 +1321,17 @@ classDiagram
   class LoggingNotificationSender {
     +send(user, notification)
   }
-  class CatalogRestClient {
+  class CatalogGrpcClient {
     +getObject(objectId) ObjectRef
-    +parseObjectRef(body) ObjectRef
+    +translate(e) ObjectNotFoundException
+    +shutdown()
+  }
+  class SatelliteEventKafkaListener {
+    +onEvent(payload)
+  }
+  class KafkaConsumerConfiguration {
+    +consumerFactory() ConsumerFactory
+    +kafkaListenerContainerFactory() ...
   }
   class UserRepositoryAdapter
   class FavoriteRepositoryAdapter
@@ -1338,7 +1375,8 @@ classDiagram
   BcryptPasswordHasher ..|> PasswordHasher
   OpaqueTokenProvider ..|> TokenProvider
   LoggingNotificationSender ..|> NotificationSender
-  CatalogRestClient ..|> ObjectRegistryClient
+  CatalogGrpcClient ..|> ObjectRegistryClient
+  SatelliteEventKafkaListener --> HandleSatelliteEventUseCase
   UserRepositoryAdapter ..|> UserRepository
   FavoriteRepositoryAdapter ..|> FavoriteRepository
   NotificationRepositoryAdapter ..|> NotificationRepository
@@ -1350,10 +1388,10 @@ classDiagram
   CollectionRepositoryAdapter --> CollectionJpaRepository
   VisualizationPresetRepositoryAdapter --> VisualizationPresetJpaRepository
       </pre></div>
-      <figcaption>7 контроллеров, 13 DTO, <code>GlobalExceptionHandler</code> + <code>RequestLoggingFilter</code>. Исходящий слой: BCrypt-хешер, opaque-токен, логирующий отправитель уведомлений и <code>CatalogRestClient</code> (ACL), плюс 5 JPA-адаптеров.</figcaption>
+      <figcaption>7 REST-контроллеров + Kafka-слушатель <code>SatelliteEventKafkaListener</code>, 13 DTO, <code>GlobalExceptionHandler</code> + <code>RequestLoggingFilter</code>. Исходящий слой: BCrypt-хешер, opaque-токен, логирующий отправитель уведомлений и <code>CatalogGrpcClient</code> (ACL), плюс 5 JPA-адаптеров.</figcaption>
     </figure>
     <div class="patterns">
-      <b>Паттерны</b> — <span class="p">Visitor</span>: <code>SatelliteDomainEvent.accept()</code> + <code>SatelliteEventVisitor&lt;R&gt;</code> (реализации <code>NotificationTextBuilder</code>, <code>NotificationSeverityAssessor</code>). <span class="p">Strategy</span>: <code>PasswordHasher</code>→BCrypt, <code>NotificationSender</code>→Logging, <code>TokenProvider</code>→Opaque. <span class="p">Proxy / ACL</span>: <code>CatalogRestClient</code>. <span class="p">Factory Method</span>: <code>User.create()</code>, <code>Favorite.create()</code>, <code>Notification.create()</code>, <code>Collection.create()</code>, <code>VisualizationPreset.create()</code>.
+      <b>Паттерны</b> — <span class="p">Visitor</span>: <code>SatelliteDomainEvent.accept()</code> + <code>SatelliteEventVisitor&lt;R&gt;</code> (реализации <code>NotificationTextBuilder</code>, <code>NotificationSeverityAssessor</code>). <span class="p">Strategy</span>: <code>PasswordHasher</code>→BCrypt, <code>NotificationSender</code>→Logging, <code>TokenProvider</code>→Opaque. <span class="p">Proxy / ACL</span>: <code>CatalogGrpcClient</code>. <span class="p">Factory Method</span>: <code>User.create()</code>, <code>Favorite.create()</code>, <code>Notification.create()</code>, <code>Collection.create()</code>, <code>VisualizationPreset.create()</code>.
     </div>
   </section>
 
@@ -1371,7 +1409,7 @@ sequenceDiagram
   participant C as Client
   participant SAT as SatelliteController
   participant UC as GetPositionUseCase
-  participant CAT as CatalogRestClient
+  participant CAT as CatalogGrpcClient
   participant REPO as SatelliteRepository
   participant SGP as Sgp4Calculator
 
@@ -1404,9 +1442,10 @@ sequenceDiagram
   participant TLE as CelesTrakClient
   participant SGP as Sgp4Calculator
   participant REPO as SatelliteRepository
-  participant CAT as CatalogRestClient
-  participant EV as EventHttpPublisher
-  participant USR as user-service
+  participant CAT as CatalogGrpcClient
+  participant EV as KafkaEventPublisher
+  participant KF as Kafka (satellite-events)
+  participant USR as SatelliteEventKafkaListener
 
   A->>SAT: POST /api/v1/admin/sync
   SAT->>UC: sync()
@@ -1417,7 +1456,8 @@ sequenceDiagram
       UC->>REPO: saveSatellite(status=DECAYED)
       UC->>CAT: updateStatus(objectId, DECAYED)
       UC->>EV: publish(SatelliteEvent(DECAYED))
-      EV->>USR: POST /api/v1/events
+      EV->>KF: produce (JSON)
+      KF->>USR: consume
     else есть свежий TLE
       UC->>SGP: propagate(tle, now)
       SGP-->>UC: Position
@@ -1427,16 +1467,16 @@ sequenceDiagram
   UC-->>SAT: SyncReport(updated, failed, decayed)
   SAT-->>A: 200
       </pre></div>
-      <figcaption>Сход определяется по отсутствию NORAD-идентификатора в свежем списке CelesTrak (а не по расчёту траектории). satellite обновляет статус в catalog и шлёт событие в user-service, который рассылает уведомления.</figcaption>
+      <figcaption>Сход определяется по отсутствию NORAD-идентификатора в свежем списке CelesTrak (а не по расчёту траектории). satellite обновляет статус в catalog через gRPC и публикует событие в Kafka; user-service потребляет его и рассылает уведомления.</figcaption>
     </figure>
 
-    <h3>Приём события → уведомление (Visitor в user-service)</h3>
+    <h3>Приём события из Kafka → уведомление (Visitor в user-service)</h3>
     <figure>
       <div class="diagram"><pre class="mermaid">
 %%{init: {"theme": "dark"}}%%
 sequenceDiagram
   autonumber
-  participant EV as EventController
+  participant EV as SatelliteEventKafkaListener
   participant UC as HandleSatelliteEventUseCase
   participant FR as FavoriteRepository
   participant REPO as NotificationRepository
@@ -1452,7 +1492,7 @@ sequenceDiagram
     UC->>REPO: save(Notification.create(...))
     UC->>SND: send(user, notification)
   end
-  EV-->>EV: 202 Accepted
+  EV-->>EV: сообщение обработано
       </pre></div>
       <figcaption>Текст уведомления выбирается двойной диспетчеризацией: <code>event.accept(visitor)</code> вызывает нужный <code>visit*</code>. Добавление нового типа события заставляет дополнить все существующие visitor'ы — компилятор, а не рантайм.</figcaption>
     </figure>
@@ -1467,7 +1507,7 @@ sequenceDiagram
   participant USR as FavoriteController
   participant UC as ListFavoritesUseCase
   participant FR as FavoriteRepository
-  participant CAT as CatalogRestClient
+  participant CAT as CatalogGrpcClient
 
   C->>USR: GET /api/v1/users/{userId}/favorites?page=0&size=20
   USR->>UC: execute(userId, page, size)
@@ -1483,10 +1523,102 @@ sequenceDiagram
       <figcaption>user-service хранит только id избранных объектов, а имена/категории резолвит в catalog-service — чтобы не дублировать данные каталога. Ответ постраничный.</figcaption>
     </figure>
   </section>
-
   <!-- 09 -->
+  <section id="newfiles">
+    <p class="eyebrow">09 · New Files</p>
+    <h2>Новые файлы лабораторных №2–№3</h2>
+    <p>Всё, что создано при добавлении gRPC, Kafka, корутин и Docker. Это файлы, которые IDE не подсветила как новые — по ним можно быстро понять «где что лежит». Базовый путь: <code>server/&lt;service&gt;/src/&lt;source-set&gt;/kotlin/com/artemwhite/&lt;service&gt;/</code> (для <code>shared</code> — <code>shared/src/&lt;source-set&gt;/kotlin/com/artemwhite/shared/</code>).</p>
+
+    <h3>shared — gRPC-контракт</h3>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>Файл</th><th>Роль</th></tr></thead>
+        <tbody>
+          <tr><td><code>src/main/proto/object_registry.proto</code></td><td>proto3-контракт: <code>ObjectRegistryService</code> (GetObject / UpdateStatus), enum'ы, <code>ObjectRef</code></td></tr>
+          <tr><td><code>src/main/kotlin/.../grpc/GrpcMappings.kt</code></td><td>маппинг домен-enum'ов ↔ gRPC-типов (<code>toGrpc</code>/<code>toDomain</code>)</td></tr>
+          <tr><td><code>src/main/kotlin/.../grpc/GrpcCall.kt</code></td><td>общий retry-хелпер (повторяет UNAVAILABLE/DEADLINE_EXCEEDED с backoff)</td></tr>
+          <tr><td><code>src/test/kotlin/.../grpc/GrpcCallTest.kt</code></td><td>юнит-тесты retry-логики</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>catalog-service — gRPC-сервер</h3>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>Файл</th><th>Роль</th></tr></thead>
+        <tbody>
+          <tr><td><code>adapter/inbound/grpc/ObjectRegistryGrpcService.kt</code></td><td>реализация GetObject/UpdateStatus, NOT_FOUND → gRPC <code>Status.NOT_FOUND</code></td></tr>
+          <tr><td><code>adapter/inbound/grpc/GrpcServerConfiguration.kt</code></td><td>Netty gRPC-сервер (SmartLifecycle), порт <code>:9090</code></td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>satellite-service — scheduler, Kafka-producer, gRPC-клиент</h3>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>Файл</th><th>Роль</th></tr></thead>
+        <tbody>
+          <tr><td><code>adapter/inbound/scheduler/SatelliteSyncScheduler.kt</code></td><td><code>@Scheduled</code> запуск синхронизации TLE</td></tr>
+          <tr><td><code>adapter/outbound/event/KafkaEventPublisher.kt</code></td><td>сериализует <code>SatelliteEvent</code> в JSON и шлёт в Kafka</td></tr>
+          <tr><td><code>adapter/outbound/event/KafkaProducerConfiguration.kt</code></td><td><code>KafkaTemplate&lt;String,String&gt;</code></td></tr>
+          <tr><td><code>adapter/outbound/registry/CatalogGrpcClient.kt</code></td><td>gRPC-клиент catalog с deadline 5с и retry ×3</td></tr>
+          <tr><td><code>src/test/.../crossservice/CrossServiceIntegrationTest.kt</code></td><td>сквозной тест: gRPC + встроенный Kafka (без Docker)</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>user-service — Kafka-consumer, gRPC-клиент</h3>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>Файл</th><th>Роль</th></tr></thead>
+        <tbody>
+          <tr><td><code>adapter/inbound/kafka/KafkaConsumerConfiguration.kt</code></td><td><code>@EnableKafka</code> + фабрика consumer'а</td></tr>
+          <tr><td><code>adapter/inbound/kafka/SatelliteEventKafkaListener.kt</code></td><td><code>@KafkaListener</code> → <code>HandleSatelliteEventUseCase</code></td></tr>
+          <tr><td><code>adapter/outbound/registry/CatalogGrpcClient.kt</code></td><td>gRPC-клиент catalog (<code>GetObject</code>)</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>Docker и KtLint</h3>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>Файл</th><th>Роль</th></tr></thead>
+        <tbody>
+          <tr><td><code>.dockerignore</code></td><td>исключает build/.gradle/client/docs из Docker-контекста</td></tr>
+          <tr><td><code>.editorconfig</code> (+4 модульных)</td><td>стиль KtLint: LF, 4 пробела, 120 символов</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="note"><b>Удалено при переходе на gRPC/Kafka</b> — <code>satellite/.../event/EventHttpPublisher.kt</code> и <code>satellite/.../registry/CatalogRestClient.kt</code> (+ тест <code>CatalogRestClientTest.kt</code>) — REST-вызовы между сервисами заменены на gRPC и Kafka.</div>
+    <div class="note"><b>Изменено (не новые)</b> — <code>docker-compose.yml</code>, все <code>Dockerfile</code> (multi-stage, без GitHub-токена), <code>application.yml</code>, <code>build.gradle.kts</code>/<code>libs.versions.toml</code> (grpc/kafka/coroutines/ktlint), <code>SyncSatellitesUseCase.kt</code> (корутины), <code>CelesTrakClient.kt</code> (timeout), <code>SatelliteServiceApplication.kt</code> (<code>@EnableScheduling</code>).</div>
+  </section>
+
+  <!-- 10 -->
+  <section id="reliability">
+    <p class="eyebrow">10 · Reliability &amp; Async</p>
+    <h2>Надёжность и асинхронность</h2>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>Механизм</th><th>Где</th><th>Что делает</th></tr></thead>
+        <tbody>
+          <tr><td>deadline gRPC</td><td><code>CatalogGrpcClient</code> (satellite, user)</td><td>5 секунд на каждый вызов</td></tr>
+          <tr><td>retry gRPC</td><td><code>GrpcCall</code> (shared)</td><td>×3 для <code>UNAVAILABLE</code>/<code>DEADLINE_EXCEEDED</code>, backoff 100→200→400мс</td></tr>
+          <tr><td>NOT_FOUND маппинг</td><td><code>CatalogGrpcClient.translate</code></td><td>gRPC NOT_FOUND → доменное <code>ObjectNotFoundException</code></td></tr>
+          <tr><td>timeout REST</td><td><code>CelesTrakClient</code></td><td>connect/read 5с (<code>CELESTRAK_TIMEOUT_MS</code>)</td></tr>
+          <tr><td>деградация источника</td><td><code>SyncSatellitesUseCase.sync</code></td><td>источник недоступен → синк прерывается, объекты не «гасятся»</td></tr>
+          <tr><td>изоляция сбоя</td><td><code>SyncSatellitesUseCase</code></td><td>ошибка одного объекта не роняет синк (считается FAILED)</td></tr>
+          <tr><td>корутины</td><td><code>SyncSatellitesUseCase</code></td><td><code>async(Dispatchers.IO)</code> + <code>Semaphore(parallelism)</code></td></tr>
+          <tr><td>graceful shutdown</td><td><code>application.yml</code> + <code>@PreDestroy</code></td><td><code>server.shutdown=graceful</code> (30с), закрытие gRPC-channel</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+
+  <!-- 11 -->
   <section id="data">
-    <p class="eyebrow">09 · Data Model</p>
+    <p class="eyebrow">11 · Data Model</p>
     <h2>Схема БД (3 базы данных в одном PostgreSQL)</h2>
     <p>Каждый сервис владеет своей базой данных (<code>catalog</code>, <code>satellite</code>, <code>user</code>). Межсервисные ссылки (<code>object_id</code>) — логические, а не физические FK: данные живут в разных базах.</p>
     <div class="grid2">
@@ -1594,9 +1726,9 @@ erDiagram
     </div>
   </section>
 
-  <!-- 10 -->
+  <!-- 12 -->
   <section id="api">
-    <p class="eyebrow">10 · REST API</p>
+    <p class="eyebrow">12 · REST API</p>
     <h2>REST API (по сервисам)</h2>
 
     <h3>catalog-service :8080</h3>
@@ -1608,7 +1740,7 @@ erDiagram
           <tr><td><span class="verb vget">GET</span></td><td><code>/api/v1/objects/{id}</code></td><td>карточка объекта</td></tr>
           <tr><td><span class="verb vpost">POST</span></td><td><code>/api/v1/objects</code></td><td>создать объект (201)</td></tr>
           <tr><td><span class="verb vput">PUT</span></td><td><code>/api/v1/objects/{id}/category</code></td><td>изменить категорию/подкатегорию</td></tr>
-          <tr><td><span class="verb vpatch">PATCH</span></td><td><code>/api/v1/objects/{id}/status</code></td><td>обновить статус (вызывает satellite-service)</td></tr>
+          <tr><td><span class="verb vpatch">PATCH</span></td><td><code>/api/v1/objects/{id}/status</code></td><td>обновить статус (вручную/админ; в потоке синка статус меняет satellite через gRPC)</td></tr>
           <tr><td><span class="verb vdel">DELETE</span></td><td><code>/api/v1/objects/{id}</code></td><td>удалить объект (204)</td></tr>
         </tbody>
       </table>
@@ -1649,18 +1781,37 @@ erDiagram
           <tr><td><span class="verb vget">GET</span></td><td><code>/api/v1/users/{userId}/presets</code></td><td>пресеты (пагинация)</td></tr>
           <tr><td><span class="verb vpost">POST</span></td><td><code>/api/v1/users/{userId}/presets</code></td><td>сохранить пресет (201)</td></tr>
           <tr><td><span class="verb vput">PUT</span></td><td><code>/api/v1/presets/{id}</code></td><td>обновить пресет</td></tr>
-          <tr><td><span class="verb vpost">POST</span></td><td><code>/api/v1/events</code></td><td>приём событий от satellite-service (202)</td></tr>
+          <tr><td><span class="verb vpost">POST</span></td><td><code>/api/v1/events</code></td><td>приём событий (ручной/тестовый ввод; в проде события приходят через Kafka)</td></tr>
         </tbody>
       </table>
     </div>
   </section>
+  <!-- 13 -->
+  <section id="tests">
+    <p class="eyebrow">13 · Tests</p>
+    <h2>Тесты</h2>
+    <ul>
+      <li><b>Юнит-тесты</b> (<code>./gradlew test</code>) — домен и use cases всех трёх сервисов + shared; покрытие ≈95%.</li>
+      <li><b>Сквозной сценарий</b> — <code>CrossServiceIntegrationTest</code> (satellite-service, без Docker): настоящий in-process gRPC-сервер контракта catalog + встроенный брокер Kafka (KRaft). Прогоняет полный поток «регистрация → синхронизация → сход с орбиты → событие» через реальные <code>CatalogGrpcClient</code> и <code>KafkaEventPublisher</code>, включая success- и error-ветки (<code>NOT_FOUND</code>).</li>
+      <li><b>Интеграционные</b> (<code>./gradlew integrationTest</code>, нужен Docker) — Testcontainers + PostgreSQL.</li>
+    </ul>
+  </section>
 
-  <!-- 11 -->
+  <!-- 14 -->
+  <section id="ktlint">
+    <p class="eyebrow">14 · KtLint</p>
+    <h2>KtLint</h2>
+    <p>Плагин KtLint 12 подключён ко всем четырём модулям (shared + три сервиса). Единый стиль задан <code>.editorconfig</code> (LF, 4 пробела, 120 символов). Проверка — <code>./gradlew ktlintCheck</code>, автоформат — <code>./gradlew ktlintFormat</code>.</p>
+  </section>
+
+
+
+  <!-- 15 -->
   <section id="deploy">
-    <p class="eyebrow">11 · Deploy</p>
+    <p class="eyebrow">15 · Deploy</p>
     <h2>Конфигурация и запуск</h2>
-    <p>Секреты — только через env. Каждый сервис — собственный <code>docker-compose.yml</code> со своим postgres и своей базой данных.</p>
-    <pre class="code"><span class="c"># server/catalog-service/docker-compose.yml (реальный файл из репозитория)</span>
+    <p>Секреты — только через env. Каждый сервис — собственный <code>docker-compose.yml</code>; корневой <code>docker-compose.yml</code> поднимает весь стек (postgres + kafka + три сервиса) одной командой.</p>
+    <pre class="code"><span class="c"># docker-compose.yml (корневой — весь стек одной командой)</span>
 <span class="k">services</span>:
   postgres:
     image: postgres:16-alpine
@@ -1669,41 +1820,82 @@ erDiagram
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
     ports: ["5432:5432"]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -d catalog"]
-      interval: 5s
-      timeout: 3s
-      retries: 10
+
+  kafka:
+    image: bitnami/kafka:3.7          <span class="c"># KRaft, без Zookeeper</span>
+    environment:
+      ALLOW_PLAINTEXT_LISTENER: "yes"
+      KAFKA_CFG_NODE_ID: 0
+      KAFKA_CFG_PROCESS_ROLES: controller,broker
+      KAFKA_CFG_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_CFG_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_CFG_CONTROLLER_QUORUM_VOTERS: 0@kafka:9093
+    ports: ["9092:9092"]
+    healthcheck:
+      test: ["CMD-SHELL", "kafka-topics.sh --bootstrap-server localhost:9092 --list"]
 
   catalog-service:
-    build:
-      context: .
-      args:
-        GITHUB_ACTOR: ${GITHUB_ACTOR:-}
-        GITHUB_TOKEN: ${GITHUB_TOKEN:-}
+    build: { context: ., dockerfile: server/catalog-service/Dockerfile }
     environment:
       DB_URL: jdbc:postgresql://postgres:5432/catalog
       DB_USERNAME: postgres
       DB_PASSWORD: postgres
       SERVER_PORT: "8080"
+      GRPC_SERVER_PORT: "9090"
     ports: ["8080:8080"]
+    depends_on: { postgres: { condition: service_healthy } }
+
+  satellite-service:
+    build: { context: ., dockerfile: server/satellite-service/Dockerfile }
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/satellite
+      SERVER_PORT: "8082"
+      CATALOG_GRPC_HOST: catalog-service
+      CATALOG_GRPC_PORT: "9090"
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      EVENT_TOPIC: satellite-events
+    ports: ["8082:8082"]
     depends_on:
-      postgres:
-        condition: service_healthy</pre>
+      postgres: { condition: service_healthy }
+      catalog-service: { condition: service_started }
+      kafka: { condition: service_healthy }
+
+  user-service:
+    build: { context: ., dockerfile: server/user-service/Dockerfile }
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/user
+      SERVER_PORT: "8083"
+      CATALOG_GRPC_HOST: catalog-service
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      KAFKA_GROUP_ID: user-service
+      EVENT_TOPIC: satellite-events
+    ports: ["8083:8083"]
+    depends_on:
+      postgres: { condition: service_healthy }
+      catalog-service: { condition: service_started }
+      kafka: { condition: service_healthy }
+
+volumes:
+  pgdata:</pre>
     <h3>env-переменные (из application.yml)</h3>
     <div class="tablewrap">
       <table>
         <thead><tr><th>Сервис</th><th>Переменные (значение по умолчанию)</th></tr></thead>
         <tbody>
-          <tr><td><code>catalog-service</code></td><td><code>DB_URL</code>, <code>DB_USERNAME</code>, <code>DB_PASSWORD</code>, <code>SERVER_PORT</code>=8080</td></tr>
-          <tr><td><code>satellite-service</code></td><td><code>DB_URL</code>, <code>DB_USERNAME</code>, <code>DB_PASSWORD</code>, <code>SERVER_PORT</code>=8082, <code>CATALOG_BASE_URL</code>=http://localhost:8080, <code>CELESTRAK_URL</code>, <code>EVENT_URL</code>=http://localhost:8083/api/v1/events</td></tr>
-          <tr><td><code>user-service</code></td><td><code>DB_URL</code>, <code>DB_USERNAME</code>, <code>DB_PASSWORD</code>, <code>SERVER_PORT</code>=8083, <code>CATALOG_BASE_URL</code>=http://localhost:8080</td></tr>
+          <tr><td><code>catalog-service</code></td><td><code>DB_URL</code>, <code>DB_USERNAME</code>, <code>DB_PASSWORD</code>, <code>SERVER_PORT</code>=8080, <code>GRPC_SERVER_PORT</code>=9090</td></tr>
+          <tr><td><code>satellite-service</code></td><td><code>DB_URL</code>, <code>SERVER_PORT</code>=8082, <code>CATALOG_GRPC_HOST</code>/<code>CATALOG_GRPC_PORT</code>=9090, <code>KAFKA_BOOTSTRAP_SERVERS</code>=localhost:9092, <code>EVENT_TOPIC</code>=satellite-events, <code>CELESTRAK_URL</code>, <code>CELESTRAK_TIMEOUT_MS</code>=5000, <code>SYNC_PARALLELISM</code>=8, <code>SYNC_INTERVAL_MS</code>=3600000</td></tr>
+          <tr><td><code>user-service</code></td><td><code>DB_URL</code>, <code>SERVER_PORT</code>=8083, <code>CATALOG_GRPC_HOST</code>/<code>CATALOG_GRPC_PORT</code>=9090, <code>KAFKA_BOOTSTRAP_SERVERS</code>=localhost:9092, <code>EVENT_TOPIC</code>=satellite-events, <code>KAFKA_GROUP_ID</code>=user-service, <code>KAFKA_ENABLED</code>=true</td></tr>
         </tbody>
       </table>
     </div>
-    <div class="note"><b>Единый запуск</b> — корневой <code>docker-compose.yml</code> поднимает все три сервиса с одним <code>postgres</code> и тремя базами (<code>catalog</code>, <code>satellite</code>, <code>user</code> — две последние создаются init-скриптом). Запуск: <code>GITHUB_ACTOR=… GITHUB_TOKEN=… docker compose up --build</code>.</div>
-    <div class="note"><b>Статус деплоя</b> — <code>Dockerfile</code> и <code>docker-compose.yml</code> есть у всех трёх сервисов; каждый поднимает свой postgres и свою базу (<code>catalog</code>, <code>satellite</code>, <code>user</code>).</div>
-    <div class="note"><b>Порядок реализации</b> — сначала <code>shared</code> (типы), затем <code>catalog-service</code> целиком (домен → Liquibase → JPA → use cases → REST → тесты), затем <code>satellite-service</code> (TLE + расчёт + вызовы в catalog), последним <code>user-service</code> (auth + избранное + приём событий).</div>
+    <div class="note"><b>Единый запуск</b> — корневой <code>docker-compose.yml</code> поднимает postgres, Kafka и все три сервиса; базы <code>catalog</code>/<code>satellite</code>/<code>user</code> создаются init-скриптом. Запуск: <code>docker compose up --build</code>. <code>shared</code> собирается из исходников прямо в build-стейдже, поэтому GitHub-токен не нужен.</div>
+    <div class="note"><b>Multi-stage Dockerfile</b> — у каждого сервиса: build-стейдж <code>eclipse-temurin:17-jdk</code> собирает <code>bootJar</code>, run-стейдж <code>eclipse-temurin:17-jre-alpine</code> — только JRE. Graceful shutdown: <code>server.shutdown=graceful</code> (30с) + <code>stop_grace_period: 40s</code>.</div>
+    <div class="note"><b>Порядок реализации</b> — сначала <code>shared</code> (типы + proto), затем <code>catalog-service</code> (домен → Liquibase → JPA → use cases → REST + gRPC → тесты), затем <code>satellite-service</code> (TLE + расчёт + gRPC в catalog + Kafka), последним <code>user-service</code> (auth + избранное + приём событий через Kafka).</div>
   </section>
 
   <footer>

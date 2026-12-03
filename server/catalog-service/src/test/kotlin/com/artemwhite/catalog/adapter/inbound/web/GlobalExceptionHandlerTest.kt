@@ -10,7 +10,6 @@ import org.springframework.http.HttpStatus
 import java.util.UUID
 
 class GlobalExceptionHandlerTest {
-
     private val handler = GlobalExceptionHandler()
 
     @Test
@@ -29,9 +28,10 @@ class GlobalExceptionHandlerTest {
 
     @Test
     fun `maps InvalidCategoryException to 400`() {
-        val response = handler.handleInvalidCategory(
-            InvalidCategoryException(ObjectCategory.PLANET, SatelliteSubcategory.WEATHER),
-        )
+        val response =
+            handler.handleInvalidCategory(
+                InvalidCategoryException(ObjectCategory.PLANET, SatelliteSubcategory.WEATHER),
+            )
 
         assertThat(response.statusCode).isEqualTo(HttpStatus.BAD_REQUEST)
         assertThat(response.body).isNotNull

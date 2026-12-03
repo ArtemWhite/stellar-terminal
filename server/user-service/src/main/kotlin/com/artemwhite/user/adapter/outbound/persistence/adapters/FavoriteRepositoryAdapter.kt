@@ -14,8 +14,11 @@ import java.util.UUID
 class FavoriteRepositoryAdapter(
     private val jpaRepository: FavoriteJpaRepository,
 ) : FavoriteRepository {
-
-    override fun findByUser(userId: UUID, page: Int, size: Int): PageResult<Favorite> {
+    override fun findByUser(
+        userId: UUID,
+        page: Int,
+        size: Int,
+    ): PageResult<Favorite> {
         val result = jpaRepository.findByUserIdOrderByAddedAtDesc(userId, PageRequest.of(page, size))
         return PageResult(
             items = result.content.map { it.toDomain() },
@@ -28,12 +31,17 @@ class FavoriteRepositoryAdapter(
     override fun findUserIdsByObject(objectId: UUID): List<UUID> =
         jpaRepository.findByObjectId(objectId).map { it.userId }
 
-    override fun exists(userId: UUID, objectId: UUID): Boolean =
-        jpaRepository.existsByUserIdAndObjectId(userId, objectId)
+    override fun exists(
+        userId: UUID,
+        objectId: UUID,
+    ): Boolean = jpaRepository.existsByUserIdAndObjectId(userId, objectId)
 
     override fun save(favorite: Favorite): Favorite = jpaRepository.save(favorite.toEntity()).toDomain()
 
-    override fun delete(userId: UUID, objectId: UUID) {
+    override fun delete(
+        userId: UUID,
+        objectId: UUID,
+    ) {
         jpaRepository.deleteByUserIdAndObjectId(userId, objectId)
     }
 }

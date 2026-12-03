@@ -14,7 +14,6 @@ import java.time.Instant
 import java.util.UUID
 
 object UserFixtures {
-
     val NOW: Instant = Instant.parse("2026-01-01T00:00:00Z")
     val LATER: Instant = Instant.parse("2026-01-01T00:05:00Z")
 
@@ -28,17 +27,21 @@ object UserFixtures {
         email: Email = email(),
         role: Role = Role.REGISTERED,
         now: Instant = NOW,
-    ): User = User.create(
-        id = id,
-        nickname = nickname,
-        email = email,
-        passwordHash = PasswordHash("hashed:password123"),
-        role = role,
-        now = now,
-    )
+    ): User =
+        User.create(
+            id = id,
+            nickname = nickname,
+            email = email,
+            passwordHash = PasswordHash("hashed:password123"),
+            role = role,
+            now = now,
+        )
 
-    fun favorite(userId: UUID, objectId: UUID = OBJECT_ID, addedAt: Instant = NOW): Favorite =
-        Favorite.create(userId, objectId, addedAt)
+    fun favorite(
+        userId: UUID,
+        objectId: UUID = OBJECT_ID,
+        addedAt: Instant = NOW,
+    ): Favorite = Favorite.create(userId, objectId, addedAt)
 
     fun notification(
         id: UUID = UUID.randomUUID(),

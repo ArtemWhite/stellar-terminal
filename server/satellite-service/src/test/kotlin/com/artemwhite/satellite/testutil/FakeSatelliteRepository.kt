@@ -6,16 +6,17 @@ import com.artemwhite.satellite.domain.models.Satellite
 import com.artemwhite.satellite.domain.models.TleRecord
 import com.artemwhite.satellite.domain.ports.outbound.SatelliteRepository
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Hand-rolled in-memory fake of the repository port. Used in unit tests so the
  * application layer can be tested without a database or a mocking library.
+ * Backed by concurrent maps so a parallel sync does not trip on a plain HashMap.
  */
 class FakeSatelliteRepository : SatelliteRepository {
-
-    val satellites = LinkedHashMap<UUID, Satellite>()
-    val tles = LinkedHashMap<UUID, TleRecord>()
-    val snapshots = LinkedHashMap<UUID, MutableList<OrbitSnapshot>>()
+    val satellites = ConcurrentHashMap<UUID, Satellite>()
+    val tles = ConcurrentHashMap<UUID, TleRecord>()
+    val snapshots = ConcurrentHashMap<UUID, MutableList<OrbitSnapshot>>()
 
     override fun findSatellite(objectId: UUID): Satellite? = satellites[objectId]
 
@@ -28,12 +29,19 @@ class FakeSatelliteRepository : SatelliteRepository {
 
     override fun findTle(objectId: UUID): TleRecord? = tles[objectId]
 
-    override fun saveTle(objectId: UUID, tle: TleRecord): TleRecord {
+    override fun saveTle(
+        objectId: UUID,
+        tle: TleRecord,
+    ): TleRecord {
         tles[objectId] = tle
         return tle
     }
 
-    override fun findSnapshots(objectId: UUID, page: Int, size: Int): PageResult<OrbitSnapshot> {
+    override fun findSnapshots(
+        objectId: UUID,
+        page: Int,
+        size: Int,
+    ): PageResult<OrbitSnapshot> {
         val all = snapshots[objectId]?.toList() ?: emptyList()
         val from = page * size
         return PageResult(
@@ -44,7 +52,10 @@ class FakeSatelliteRepository : SatelliteRepository {
         )
     }
 
-    override fun saveSnapshot(objectId: UUID, snapshot: OrbitSnapshot): OrbitSnapshot {
+    override fun saveSnapshot(
+        objectId: UUID,
+        snapshot: OrbitSnapshot,
+    ): OrbitSnapshot {
         snapshots.getOrPut(objectId) { mutableListOf() }.add(snapshot)
         return snapshot
     }

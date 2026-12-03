@@ -12,28 +12,20 @@ import java.util.UUID
 class OrbitSnapshotEntity(
     @Id
     val id: UUID,
-
     @Column(nullable = false)
     var objectId: UUID,
-
     @Column(nullable = false)
     var x: Double,
-
     @Column(nullable = false)
     var y: Double,
-
     @Column(nullable = false)
     var z: Double,
-
     @Column(nullable = false)
     var vx: Double,
-
     @Column(nullable = false)
     var vy: Double,
-
     @Column(nullable = false)
     var vz: Double,
-
     @Column(nullable = false)
     var calculatedAt: Instant,
 )

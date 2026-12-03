@@ -14,11 +14,13 @@ import java.util.UUID
 class CollectionRepositoryAdapter(
     private val jpaRepository: CollectionJpaRepository,
 ) : CollectionRepository {
+    override fun findById(id: UUID): Collection? = jpaRepository.findById(id).map { it.toDomain() }.orElse(null)
 
-    override fun findById(id: UUID): Collection? =
-        jpaRepository.findById(id).map { it.toDomain() }.orElse(null)
-
-    override fun findByUser(userId: UUID, page: Int, size: Int): PageResult<Collection> {
+    override fun findByUser(
+        userId: UUID,
+        page: Int,
+        size: Int,
+    ): PageResult<Collection> {
         val result = jpaRepository.findByUserIdOrderByNameAsc(userId, PageRequest.of(page, size))
         return PageResult(
             items = result.content.map { it.toDomain() },
@@ -28,8 +30,7 @@ class CollectionRepositoryAdapter(
         )
     }
 
-    override fun save(collection: Collection): Collection =
-        jpaRepository.save(collection.toEntity()).toDomain()
+    override fun save(collection: Collection): Collection = jpaRepository.save(collection.toEntity()).toDomain()
 
     override fun delete(id: UUID) {
         jpaRepository.deleteById(id)

@@ -3,13 +3,12 @@ package com.artemwhite.satellite.domain
 import com.artemwhite.satellite.domain.models.Satellite
 import com.artemwhite.satellite.testutil.SatelliteFixtures.satellite
 import com.artemwhite.shared.model.enums.ObjectStatus
-import java.util.UUID
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
+import java.util.UUID
 
 class SatelliteTest {
-
     @Test
     fun `factory create produces an ACTIVE satellite`() {
         val id = UUID.randomUUID()

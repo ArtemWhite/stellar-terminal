@@ -31,7 +31,6 @@ class CollectionController(
     private val addObject: AddObjectToCollectionUseCase,
     private val removeObject: RemoveObjectFromCollectionUseCase,
 ) {
-
     @GetMapping("/api/v1/users/{userId}/collections")
     fun list(
         @PathVariable userId: UUID,
@@ -42,22 +41,30 @@ class CollectionController(
 
     @PostMapping("/api/v1/users/{userId}/collections")
     @ResponseStatus(HttpStatus.CREATED)
-    fun create(@PathVariable userId: UUID, @Valid @RequestBody request: CollectionRequest): CollectionResponse =
-        createCollection.execute(CreateCollectionCommand(userId, request.name)).toResponse()
+    fun create(
+        @PathVariable userId: UUID,
+        @Valid @RequestBody request: CollectionRequest,
+    ): CollectionResponse = createCollection.execute(CreateCollectionCommand(userId, request.name)).toResponse()
 
     @DeleteMapping("/api/v1/collections/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    fun delete(@PathVariable id: UUID) {
+    fun delete(
+        @PathVariable id: UUID,
+    ) {
         deleteCollection.execute(id)
     }
 
     @PostMapping("/api/v1/collections/{id}/objects")
-    fun addObject(@PathVariable id: UUID, @Valid @RequestBody request: CollectionObjectRequest): CollectionResponse =
-        addObject.execute(id, request.objectId).toResponse()
+    fun addObject(
+        @PathVariable id: UUID,
+        @Valid @RequestBody request: CollectionObjectRequest,
+    ): CollectionResponse = addObject.execute(id, request.objectId).toResponse()
 
     @DeleteMapping("/api/v1/collections/{id}/objects/{objectId}")
-    fun removeObject(@PathVariable id: UUID, @PathVariable objectId: UUID): CollectionResponse =
-        removeObject.execute(id, objectId).toResponse()
+    fun removeObject(
+        @PathVariable id: UUID,
+        @PathVariable objectId: UUID,
+    ): CollectionResponse = removeObject.execute(id, objectId).toResponse()
 
     companion object {
         private const val MAX_PAGE_SIZE = 100

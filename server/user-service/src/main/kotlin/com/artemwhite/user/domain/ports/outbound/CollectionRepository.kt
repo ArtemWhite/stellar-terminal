@@ -7,7 +7,11 @@ import java.util.UUID
 interface CollectionRepository {
     fun findById(id: UUID): Collection?
 
-    fun findByUser(userId: UUID, page: Int, size: Int): PageResult<Collection>
+    fun findByUser(
+        userId: UUID,
+        page: Int,
+        size: Int,
+    ): PageResult<Collection>
 
     fun save(collection: Collection): Collection
 

@@ -6,7 +6,6 @@ import org.junit.jupiter.api.Test
 import java.util.UUID
 
 class OpaqueTokenProviderTest {
-
     private val provider = OpaqueTokenProvider()
 
     @Test

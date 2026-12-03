@@ -5,13 +5,12 @@ import com.artemwhite.satellite.domain.exceptions.NotASatelliteException
 import com.artemwhite.satellite.domain.exceptions.ObjectNotFoundException
 import com.artemwhite.satellite.domain.exceptions.SatelliteNotFoundException
 import com.artemwhite.shared.model.enums.ObjectCategory
-import java.util.UUID
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.springframework.http.HttpStatus
+import java.util.UUID
 
 class GlobalExceptionHandlerTest {
-
     private val handler = GlobalExceptionHandler()
 
     @Test

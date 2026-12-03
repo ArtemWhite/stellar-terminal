@@ -1,0 +1,53 @@
+syntax = "proto3";
+
+package com.artemwhite.shared.grpc;
+
+option java_multiple_files = true;
+option java_package = "com.artemwhite.shared.grpc";
+option java_outer_classname = "ObjectRegistryProto";
+
+enum ObjectStatus {
+  OBJECT_STATUS_UNSPECIFIED = 0;
+  OBJECT_STATUS_ACTIVE = 1;
+  OBJECT_STATUS_INACTIVE = 2;
+  OBJECT_STATUS_DECAYED = 3;
+  OBJECT_STATUS_STALE = 4;
+}
+
+enum ObjectCategory {
+  OBJECT_CATEGORY_UNSPECIFIED = 0;
+  OBJECT_CATEGORY_SATELLITE = 1;
+  OBJECT_CATEGORY_STAR = 2;
+  OBJECT_CATEGORY_PLANET = 3;
+  OBJECT_CATEGORY_NEBULA = 4;
+  OBJECT_CATEGORY_GALAXY = 5;
+}
+
+message ObjectRef {
+  string object_id = 1;
+  string name = 2;
+  ObjectCategory category = 3;
+}
+
+message GetObjectRequest {
+  string object_id = 1;
+}
+
+message GetObjectResponse {
+  ObjectRef object = 1;
+}
+
+message UpdateStatusRequest {
+  string object_id = 1;
+  ObjectStatus status = 2;
+}
+
+message UpdateStatusResponse {
+  string object_id = 1;
+  ObjectStatus status = 2;
+}
+
+service ObjectRegistryService {
+  rpc GetObject(GetObjectRequest) returns (GetObjectResponse);
+  rpc UpdateStatus(UpdateStatusRequest) returns (UpdateStatusResponse);
+}

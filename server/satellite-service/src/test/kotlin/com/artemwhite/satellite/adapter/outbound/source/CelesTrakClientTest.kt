@@ -10,19 +10,19 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 
 class CelesTrakClientTest {
-
-    private val client = CelesTrakClient(TleParser(), Clock { NOW }, "http://unused")
+    private val client = CelesTrakClient(TleParser(), Clock { NOW }, "http://unused", 5000L)
 
     @Test
     fun `parses a multi-record payload into ActiveTle pairs`() {
-        val body = listOf(
-            "ISS (ZARYA)",
-            line1(NORAD_ISS),
-            line2(NORAD_ISS),
-            "NOAA 19",
-            line1(33591),
-            line2(33591),
-        ).joinToString("\n")
+        val body =
+            listOf(
+                "ISS (ZARYA)",
+                line1(NORAD_ISS),
+                line2(NORAD_ISS),
+                "NOAA 19",
+                line1(33591),
+                line2(33591),
+            ).joinToString("\n")
 
         val result = client.parseResponse(body, NOW)
 

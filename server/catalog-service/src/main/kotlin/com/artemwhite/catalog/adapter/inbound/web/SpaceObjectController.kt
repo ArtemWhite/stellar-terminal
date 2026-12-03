@@ -41,7 +41,6 @@ class SpaceObjectController(
     private val updateStatus: UpdateObjectStatusUseCase,
     private val deleteObject: DeleteObjectUseCase,
 ) {
-
     @GetMapping
     fun search(
         @RequestParam(required = false) category: ObjectCategory?,
@@ -61,31 +60,33 @@ class SpaceObjectController(
         ).toResponse()
 
     @GetMapping("/{id}")
-    fun get(@PathVariable id: UUID): SpaceObjectResponse =
-        getObject.execute(id).toResponse()
+    fun get(
+        @PathVariable id: UUID,
+    ): SpaceObjectResponse = getObject.execute(id).toResponse()
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    fun create(@Valid @RequestBody request: CreateObjectRequest): SpaceObjectResponse =
-        createObject.execute(request.toCommand()).toResponse()
+    fun create(
+        @Valid @RequestBody request: CreateObjectRequest,
+    ): SpaceObjectResponse = createObject.execute(request.toCommand()).toResponse()
 
     @PutMapping("/{id}/category")
     fun categorize(
         @PathVariable id: UUID,
         @Valid @RequestBody request: CategorizeRequest,
-    ): SpaceObjectResponse =
-        categorizeObject.execute(id, request.category, request.subcategory).toResponse()
+    ): SpaceObjectResponse = categorizeObject.execute(id, request.category, request.subcategory).toResponse()
 
     @PatchMapping("/{id}/status")
     fun updateStatus(
         @PathVariable id: UUID,
         @Valid @RequestBody request: UpdateStatusRequest,
-    ): SpaceObjectResponse =
-        updateStatus.execute(id, request.status).toResponse()
+    ): SpaceObjectResponse = updateStatus.execute(id, request.status).toResponse()
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    fun delete(@PathVariable id: UUID) {
+    fun delete(
+        @PathVariable id: UUID,
+    ) {
         deleteObject.execute(id)
     }
 

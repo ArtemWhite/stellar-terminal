@@ -10,6 +10,9 @@ import java.util.UUID
 class ListCollectionsUseCase(
     private val collectionRepository: CollectionRepository,
 ) {
-    fun execute(userId: UUID, page: Int, size: Int): PageResult<Collection> =
-        collectionRepository.findByUser(userId, page, size)
+    fun execute(
+        userId: UUID,
+        page: Int,
+        size: Int,
+    ): PageResult<Collection> = collectionRepository.findByUser(userId, page, size)
 }

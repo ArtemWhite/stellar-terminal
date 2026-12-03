@@ -3,7 +3,6 @@ package com.artemwhite.user.application.usecase
 import com.artemwhite.user.testutil.FakeFavoriteRepository
 import com.artemwhite.user.testutil.FakeObjectRegistryClient
 import com.artemwhite.user.testutil.UserFixtures.NOW
-import com.artemwhite.user.testutil.UserFixtures.LATER
 import com.artemwhite.user.testutil.UserFixtures.OBJECT_ID
 import com.artemwhite.user.testutil.UserFixtures.favorite
 import com.artemwhite.user.testutil.UserFixtures.objectRef
@@ -12,7 +11,6 @@ import org.junit.jupiter.api.Test
 import java.util.UUID
 
 class ListFavoritesUseCaseTest {
-
     private val repository = FakeFavoriteRepository()
     private val registry = FakeObjectRegistryClient()
     private val useCase = ListFavoritesUseCase(repository, registry)

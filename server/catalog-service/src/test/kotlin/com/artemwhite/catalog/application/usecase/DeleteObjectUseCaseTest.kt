@@ -9,7 +9,6 @@ import org.junit.jupiter.api.Test
 import java.util.UUID
 
 class DeleteObjectUseCaseTest {
-
     private val repository = FakeSpaceObjectRepository()
     private val useCase = DeleteObjectUseCase(repository)
 

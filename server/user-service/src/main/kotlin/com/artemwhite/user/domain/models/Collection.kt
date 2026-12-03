@@ -36,7 +36,11 @@ class Collection(
     }
 
     companion object {
-        fun create(id: UUID, userId: UUID, name: String, objectIds: List<UUID> = emptyList()): Collection =
-            Collection(id = id, userId = userId, name = name, objectIds = objectIds)
+        fun create(
+            id: UUID,
+            userId: UUID,
+            name: String,
+            objectIds: List<UUID> = emptyList(),
+        ): Collection = Collection(id = id, userId = userId, name = name, objectIds = objectIds)
     }
 }

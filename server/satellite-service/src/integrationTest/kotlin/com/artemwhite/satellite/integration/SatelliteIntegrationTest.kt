@@ -10,9 +10,6 @@ import com.artemwhite.satellite.integration.SatelliteTestConfig.StubTleProvider
 import com.artemwhite.shared.model.ObjectRef
 import com.artemwhite.shared.model.enums.ObjectCategory
 import com.artemwhite.shared.model.enums.ObjectStatus
-import java.time.Instant
-import java.util.Locale
-import java.util.UUID
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -29,12 +26,14 @@ import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 import org.springframework.test.web.servlet.setup.MockMvcBuilders
 import org.springframework.web.context.WebApplicationContext
 import tools.jackson.databind.json.JsonMapper
+import java.time.Instant
+import java.util.Locale
+import java.util.UUID
 
 @SpringBootTest
 @ActiveProfiles("integration")
 @Import(SatelliteTestConfig::class)
 class SatelliteIntegrationTest {
-
     @Autowired
     lateinit var context: WebApplicationContext
 
@@ -144,15 +143,17 @@ class SatelliteIntegrationTest {
             .andExpect(jsonPath("$.type").value("validation-error"))
     }
 
-    private fun activeTle(): ActiveTle = ActiveTle(
-        noradId = 25544,
-        tle = TleRecord(
-            line1 = line1(),
-            line2 = line2(),
-            epoch = Instant.parse("2024-04-09T00:00:00Z"),
-            fetchedAt = Instant.parse("2026-01-01T00:00:00Z"),
-        ),
-    )
+    private fun activeTle(): ActiveTle =
+        ActiveTle(
+            noradId = 25544,
+            tle =
+                TleRecord(
+                    line1 = line1(),
+                    line2 = line2(),
+                    epoch = Instant.parse("2024-04-09T00:00:00Z"),
+                    fetchedAt = Instant.parse("2026-01-01T00:00:00Z"),
+                ),
+        )
 
     private fun line1(): String {
         val chars = CharArray(69) { ' ' }

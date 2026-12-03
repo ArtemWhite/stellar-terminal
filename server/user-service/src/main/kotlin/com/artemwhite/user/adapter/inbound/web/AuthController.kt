@@ -23,13 +23,14 @@ class AuthController(
     private val registerUser: RegisterUserUseCase,
     private val authenticateUser: AuthenticateUserUseCase,
 ) {
-
     @PostMapping("/register")
     @ResponseStatus(HttpStatus.CREATED)
-    fun register(@Valid @RequestBody request: RegisterUserRequest): UserResponse =
-        registerUser.execute(request.toCommand()).toResponse()
+    fun register(
+        @Valid @RequestBody request: RegisterUserRequest,
+    ): UserResponse = registerUser.execute(request.toCommand()).toResponse()
 
     @PostMapping("/login")
-    fun login(@Valid @RequestBody request: LoginRequest): AuthResponse =
-        authenticateUser.execute(Email(request.email), request.password).toResponse()
+    fun login(
+        @Valid @RequestBody request: LoginRequest,
+    ): AuthResponse = authenticateUser.execute(Email(request.email), request.password).toResponse()
 }

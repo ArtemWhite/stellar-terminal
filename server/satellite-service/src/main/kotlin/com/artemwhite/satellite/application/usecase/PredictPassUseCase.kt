@@ -25,9 +25,10 @@ class PredictPassUseCase(
         val tle = repository.findTle(objectId) ?: throw SatelliteNotFoundException(objectId)
         val start = clock.now()
         val end = start.plusSeconds(query.windowSeconds)
-        val sampleTimes = generateSequence(start) { it.plusSeconds(query.stepSeconds) }
-            .takeWhile { !it.isAfter(end) }
-            .toList()
+        val sampleTimes =
+            generateSequence(start) { it.plusSeconds(query.stepSeconds) }
+                .takeWhile { !it.isAfter(end) }
+                .toList()
 
         val passes = mutableListOf<PassPrediction>()
         var passStart: Instant? = null

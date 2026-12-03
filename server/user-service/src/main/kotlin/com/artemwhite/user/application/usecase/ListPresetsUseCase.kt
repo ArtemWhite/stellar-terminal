@@ -10,6 +10,9 @@ import java.util.UUID
 class ListPresetsUseCase(
     private val presetRepository: VisualizationPresetRepository,
 ) {
-    fun execute(userId: UUID, page: Int, size: Int): PageResult<VisualizationPreset> =
-        presetRepository.findByUser(userId, page, size)
+    fun execute(
+        userId: UUID,
+        page: Int,
+        size: Int,
+    ): PageResult<VisualizationPreset> = presetRepository.findByUser(userId, page, size)
 }

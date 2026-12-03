@@ -15,13 +15,10 @@ import java.util.UUID
 class CollectionEntity(
     @Id
     val id: UUID,
-
     @Column(name = "user_id", nullable = false)
     var userId: UUID,
-
     @Column(nullable = false)
     var name: String,
-
     @ElementCollection(fetch = FetchType.EAGER)
     @CollectionTable(name = "collection_objects", joinColumns = [JoinColumn(name = "collection_id")])
     @Column(name = "object_id")

@@ -19,7 +19,10 @@ class GetPositionUseCase(
     private val calculator: PositionCalculator,
     private val clock: Clock,
 ) {
-    fun execute(objectId: UUID, at: Instant? = null): Position {
+    fun execute(
+        objectId: UUID,
+        at: Instant? = null,
+    ): Position {
         val ref = registry.getObject(objectId)
         if (ref.category != ObjectCategory.SATELLITE) {
             throw NotASatelliteException(objectId, ref.category)

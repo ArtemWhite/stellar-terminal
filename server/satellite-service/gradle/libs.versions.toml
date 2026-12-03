@@ -2,6 +2,7 @@
 kotlin = "2.4.0"
 spring-boot = "4.1.1"
 testcontainers = "2.0.5"
+grpc = "1.68.1"
 
 [libraries]
 shared = { module = "com.artemwhite:shared", version = "1.0.0" }
@@ -14,15 +15,20 @@ spring-boot-test = { module = "org.springframework.boot:spring-boot-starter-test
 kotlin-reflect = { module = "org.jetbrains.kotlin:kotlin-reflect", version.ref = "kotlin" }
 # Spring Boot 4 split Liquibase auto-config into its own starter (was bundled in autoconfigure before).
 spring-boot-liquibase = { module = "org.springframework.boot:spring-boot-starter-liquibase" }
+spring-kafka = { module = "org.springframework.kafka:spring-kafka" }
+spring-kafka-test = { module = "org.springframework.kafka:spring-kafka-test", version = "4.1.1" }
 postgresql = { module = "org.postgresql:postgresql" }
 # Spring Boot 4.1.x ships JUnit 6; Gradle's bundled launcher is too old, so pin a matching one.
 junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher" }
 # Testcontainers 2.x renamed its modules (testcontainers-postgresql / testcontainers-jdbc).
 testcontainers-postgresql = { module = "org.testcontainers:testcontainers-postgresql", version.ref = "testcontainers" }
 testcontainers-jdbc = { module = "org.testcontainers:testcontainers-jdbc", version.ref = "testcontainers" }
+grpc-netty-shaded = { module = "io.grpc:grpc-netty-shaded", version.ref = "grpc" }
+kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core" }
 
 [plugins]
 kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
 kotlin-spring = { id = "org.jetbrains.kotlin.plugin.spring", version.ref = "kotlin" }
 kotlin-jpa = { id = "org.jetbrains.kotlin.plugin.jpa", version.ref = "kotlin" }
 spring-boot = { id = "org.springframework.boot", version.ref = "spring-boot" }
+ktlint = { id = "org.jlleitschuh.gradle.ktlint", version = "12.1.2" }

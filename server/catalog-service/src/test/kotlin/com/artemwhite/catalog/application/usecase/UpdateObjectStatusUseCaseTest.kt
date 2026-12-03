@@ -12,7 +12,6 @@ import org.junit.jupiter.api.Test
 import java.util.UUID
 
 class UpdateObjectStatusUseCaseTest {
-
     private val repository = FakeSpaceObjectRepository()
     private val clock = Clock { LATER }
     private val useCase = UpdateObjectStatusUseCase(repository, clock)

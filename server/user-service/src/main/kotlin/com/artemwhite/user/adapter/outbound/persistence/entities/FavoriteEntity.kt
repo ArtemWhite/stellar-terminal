@@ -16,11 +16,9 @@ class FavoriteEntity(
     @Id
     @Column(name = "user_id")
     var userId: UUID,
-
     @Id
     @Column(name = "object_id")
     var objectId: UUID,
-
     @Column(name = "added_at", nullable = false)
     var addedAt: Instant,
 )

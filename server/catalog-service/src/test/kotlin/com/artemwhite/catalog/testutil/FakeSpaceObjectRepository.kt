@@ -11,7 +11,6 @@ import java.util.UUID
  * the application layer can be tested without a database or a mocking library.
  */
 class FakeSpaceObjectRepository : SpaceObjectRepository {
-
     val store = LinkedHashMap<UUID, SpaceObject>()
 
     override fun findById(id: UUID): SpaceObject? = store[id]
@@ -19,11 +18,12 @@ class FakeSpaceObjectRepository : SpaceObjectRepository {
     override fun existsById(id: UUID): Boolean = store.containsKey(id)
 
     override fun search(filter: SearchFilter): PageResult<SpaceObject> {
-        val filtered = store.values.filter { obj ->
-            (filter.category == null || obj.category == filter.category) &&
-                (filter.status == null || obj.status == filter.status) &&
-                (filter.query.isNullOrBlank() || obj.name.contains(filter.query, ignoreCase = true))
-        }
+        val filtered =
+            store.values.filter { obj ->
+                (filter.category == null || obj.category == filter.category) &&
+                    (filter.status == null || obj.status == filter.status) &&
+                    (filter.query.isNullOrBlank() || obj.name.contains(filter.query, ignoreCase = true))
+            }
         val from = filter.page * filter.size
         return PageResult(
             items = filtered.drop(from).take(filter.size),

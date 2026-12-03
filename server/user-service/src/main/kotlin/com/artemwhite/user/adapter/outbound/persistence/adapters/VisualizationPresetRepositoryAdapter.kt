@@ -14,11 +14,14 @@ import java.util.UUID
 class VisualizationPresetRepositoryAdapter(
     private val jpaRepository: VisualizationPresetJpaRepository,
 ) : VisualizationPresetRepository {
-
     override fun findById(id: UUID): VisualizationPreset? =
         jpaRepository.findById(id).map { it.toDomain() }.orElse(null)
 
-    override fun findByUser(userId: UUID, page: Int, size: Int): PageResult<VisualizationPreset> {
+    override fun findByUser(
+        userId: UUID,
+        page: Int,
+        size: Int,
+    ): PageResult<VisualizationPreset> {
         val result = jpaRepository.findByUserIdOrderByIdAsc(userId, PageRequest.of(page, size))
         return PageResult(
             items = result.content.map { it.toDomain() },

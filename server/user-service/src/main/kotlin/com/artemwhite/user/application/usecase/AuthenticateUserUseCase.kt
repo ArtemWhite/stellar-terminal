@@ -19,7 +19,10 @@ class AuthenticateUserUseCase(
 ) {
     private val log = LoggerFactory.getLogger(AuthenticateUserUseCase::class.java)
 
-    fun execute(email: Email, rawPassword: String): AuthResult {
+    fun execute(
+        email: Email,
+        rawPassword: String,
+    ): AuthResult {
         val user = userRepository.findByEmail(email) ?: throw InvalidCredentialsException()
         if (!passwordHasher.verify(rawPassword, user.passwordHash)) {
             throw InvalidCredentialsException()

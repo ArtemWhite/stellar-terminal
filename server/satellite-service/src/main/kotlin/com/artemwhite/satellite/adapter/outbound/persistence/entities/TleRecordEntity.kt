@@ -12,16 +12,12 @@ import java.util.UUID
 class TleRecordEntity(
     @Id
     val objectId: UUID,
-
     @Column(nullable = false, length = 80)
     var line1: String,
-
     @Column(nullable = false, length = 80)
     var line2: String,
-
     @Column(nullable = false)
     var epoch: Instant,
-
     @Column(nullable = false)
     var fetchedAt: Instant,
 )

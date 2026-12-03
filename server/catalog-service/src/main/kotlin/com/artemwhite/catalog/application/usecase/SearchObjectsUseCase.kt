@@ -8,7 +8,6 @@ import org.springframework.stereotype.Service
 
 @Service
 class SearchObjectsUseCase
-    (private val repository: SpaceObjectRepository) {
-    fun execute(filter: SearchFilter): PageResult<SpaceObject> =
-        repository.search(filter)
+(private val repository: SpaceObjectRepository) {
+    fun execute(filter: SearchFilter): PageResult<SpaceObject> = repository.search(filter)
 }

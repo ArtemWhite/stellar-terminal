@@ -7,7 +7,6 @@ import org.assertj.core.api.Assertions.within
 import org.junit.jupiter.api.Test
 
 class GroundStationTest {
-
     private val station = GroundStation.northPole()
     private val r = GroundStation.EARTH_RADIUS_KM
 

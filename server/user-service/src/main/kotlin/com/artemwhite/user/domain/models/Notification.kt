@@ -22,7 +22,11 @@ class Notification(
     }
 
     companion object {
-        fun create(id: UUID, userId: UUID, text: String, now: Instant): Notification =
-            Notification(id = id, userId = userId, text = text, read = false, createdAt = now)
+        fun create(
+            id: UUID,
+            userId: UUID,
+            text: String,
+            now: Instant,
+        ): Notification = Notification(id = id, userId = userId, text = text, read = false, createdAt = now)
     }
 }

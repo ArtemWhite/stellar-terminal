@@ -30,13 +30,14 @@ class User(
             passwordHash: PasswordHash,
             role: Role,
             now: Instant,
-        ): User = User(
-            id = id,
-            nickname = nickname,
-            email = email,
-            passwordHash = passwordHash,
-            role = role,
-            createdAt = now,
-        )
+        ): User =
+            User(
+                id = id,
+                nickname = nickname,
+                email = email,
+                passwordHash = passwordHash,
+                role = role,
+                createdAt = now,
+            )
     }
 }

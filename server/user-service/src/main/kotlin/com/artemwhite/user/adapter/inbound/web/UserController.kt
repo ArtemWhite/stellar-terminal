@@ -15,5 +15,7 @@ class UserController(
     private val getUser: GetUserUseCase,
 ) {
     @GetMapping("/{id}")
-    fun get(@PathVariable id: UUID): UserResponse = getUser.execute(id).toResponse()
+    fun get(
+        @PathVariable id: UUID,
+    ): UserResponse = getUser.execute(id).toResponse()
 }

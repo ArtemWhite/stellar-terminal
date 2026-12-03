@@ -16,17 +16,16 @@ import java.util.UUID
 class SpaceObjectRepositoryAdapter(
     private val jpaRepository: SpaceObjectJpaRepository,
 ) : SpaceObjectRepository {
-
-    override fun findById(id: UUID): SpaceObject? =
-        jpaRepository.findById(id).map { it.toDomain() }.orElse(null)
+    override fun findById(id: UUID): SpaceObject? = jpaRepository.findById(id).map { it.toDomain() }.orElse(null)
 
     override fun existsById(id: UUID): Boolean = jpaRepository.existsById(id)
 
     override fun search(filter: SearchFilter): PageResult<SpaceObject> {
-        val page = jpaRepository.findAll(
-            SpaceObjectSpecifications.from(filter),
-            PageRequest.of(filter.page, filter.size),
-        )
+        val page =
+            jpaRepository.findAll(
+                SpaceObjectSpecifications.from(filter),
+                PageRequest.of(filter.page, filter.size),
+            )
         return PageResult(
             items = page.content.map { it.toDomain() },
             page = filter.page,
@@ -35,8 +34,7 @@ class SpaceObjectRepositoryAdapter(
         )
     }
 
-    override fun save(spaceObject: SpaceObject): SpaceObject =
-        jpaRepository.save(spaceObject.toEntity()).toDomain()
+    override fun save(spaceObject: SpaceObject): SpaceObject = jpaRepository.save(spaceObject.toEntity()).toDomain()
 
     override fun deleteById(id: UUID) {
         jpaRepository.deleteById(id)

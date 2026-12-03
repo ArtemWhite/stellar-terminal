@@ -10,7 +10,10 @@ import java.util.UUID
 class OpaqueTokenProvider : TokenProvider {
     private val random = SecureRandom()
 
-    override fun issue(userId: UUID, role: Role): String {
+    override fun issue(
+        userId: UUID,
+        role: Role,
+    ): String {
         val bytes = ByteArray(TOKEN_BYTES)
         random.nextBytes(bytes)
         return bytes.joinToString("") { "%02x".format(it) }

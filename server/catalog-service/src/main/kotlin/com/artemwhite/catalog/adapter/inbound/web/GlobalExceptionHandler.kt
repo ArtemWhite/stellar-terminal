@@ -12,7 +12,6 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 
 @RestControllerAdvice
 class GlobalExceptionHandler {
-
     @ExceptionHandler(ObjectNotFoundException::class)
     fun handleNotFound(e: ObjectNotFoundException): ResponseEntity<ProblemDetail> =
         problem(HttpStatus.NOT_FOUND, "object-not-found", e.message)

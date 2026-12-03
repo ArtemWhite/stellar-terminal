@@ -4,5 +4,8 @@ import com.artemwhite.user.domain.models.Notification
 import com.artemwhite.user.domain.models.User
 
 interface NotificationSender {
-    fun send(user: User, notification: Notification)
+    fun send(
+        user: User,
+        notification: Notification,
+    )
 }

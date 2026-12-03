@@ -9,12 +9,21 @@ import org.springframework.transaction.annotation.Transactional
 import java.util.UUID
 
 interface FavoriteJpaRepository : JpaRepository<FavoriteEntity, FavoriteEntityId> {
-    fun findByUserIdOrderByAddedAtDesc(userId: UUID, pageable: Pageable): Page<FavoriteEntity>
+    fun findByUserIdOrderByAddedAtDesc(
+        userId: UUID,
+        pageable: Pageable,
+    ): Page<FavoriteEntity>
 
     fun findByObjectId(objectId: UUID): List<FavoriteEntity>
 
-    fun existsByUserIdAndObjectId(userId: UUID, objectId: UUID): Boolean
+    fun existsByUserIdAndObjectId(
+        userId: UUID,
+        objectId: UUID,
+    ): Boolean
 
     @Transactional
-    fun deleteByUserIdAndObjectId(userId: UUID, objectId: UUID): Long
+    fun deleteByUserIdAndObjectId(
+        userId: UUID,
+        objectId: UUID,
+    ): Long
 }

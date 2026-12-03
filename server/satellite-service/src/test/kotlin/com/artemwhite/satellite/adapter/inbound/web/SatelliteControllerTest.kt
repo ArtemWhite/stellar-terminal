@@ -15,22 +15,22 @@ import com.artemwhite.satellite.testutil.SatelliteFixtures.NOW
 import com.artemwhite.satellite.testutil.SatelliteFixtures.SAMPLE_POSITION
 import com.artemwhite.satellite.testutil.SatelliteFixtures.objectRef
 import com.artemwhite.satellite.testutil.SatelliteFixtures.satellite
-import java.util.UUID
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
+import java.util.UUID
 
 class SatelliteControllerTest {
-
     private val repository = FakeSatelliteRepository()
     private val registry = FakeObjectRegistryClient()
     private val clock = Clock { NOW }
 
-    private val controller = SatelliteController(
-        GetPositionUseCase(repository, registry, PositionCalculator { _, _ -> SAMPLE_POSITION }, clock),
-        PredictPassUseCase(repository, PositionCalculator { _, _ -> SAMPLE_POSITION }, clock),
-        GetTimelineUseCase(repository),
-    )
+    private val controller =
+        SatelliteController(
+            GetPositionUseCase(repository, registry, PositionCalculator { _, _ -> SAMPLE_POSITION }, clock),
+            PredictPassUseCase(repository, PositionCalculator { _, _ -> SAMPLE_POSITION }, clock),
+            GetTimelineUseCase(repository),
+        )
 
     private fun seed() {
         repository.saveSatellite(satellite())

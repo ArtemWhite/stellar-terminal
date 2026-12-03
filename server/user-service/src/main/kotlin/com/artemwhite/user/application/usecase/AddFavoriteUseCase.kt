@@ -14,7 +14,10 @@ class AddFavoriteUseCase(
     private val registry: ObjectRegistryClient,
     private val clock: Clock,
 ) {
-    fun execute(userId: UUID, objectId: UUID): ResolvedFavorite {
+    fun execute(
+        userId: UUID,
+        objectId: UUID,
+    ): ResolvedFavorite {
         if (favoriteRepository.exists(userId, objectId)) {
             throw FavoriteAlreadyExistsException(userId, objectId)
         }

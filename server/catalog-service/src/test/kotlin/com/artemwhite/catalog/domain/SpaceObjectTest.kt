@@ -9,13 +9,12 @@ import com.artemwhite.shared.model.enums.ObjectCategory
 import com.artemwhite.shared.model.enums.ObjectStatus
 import com.artemwhite.shared.model.enums.SatelliteSubcategory
 import com.artemwhite.shared.model.enums.SourceType
-import java.util.UUID
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
+import java.util.UUID
 
 class SpaceObjectTest {
-
     @Test
     fun `changeStatus updates status and updatedAt`() {
         val obj = satellite()
@@ -59,16 +58,17 @@ class SpaceObjectTest {
 
     @Test
     fun `factory create produces an ACTIVE object with matching timestamps`() {
-        val obj = SpaceObject.create(
-            id = UUID.randomUUID(),
-            name = "ISS",
-            category = ObjectCategory.SATELLITE,
-            subcategory = SatelliteSubcategory.SCIENTIFIC,
-            description = "International Space Station",
-            sourceId = "25544",
-            sourceType = SourceType.CELESTRAK,
-            now = NOW,
-        )
+        val obj =
+            SpaceObject.create(
+                id = UUID.randomUUID(),
+                name = "ISS",
+                category = ObjectCategory.SATELLITE,
+                subcategory = SatelliteSubcategory.SCIENTIFIC,
+                description = "International Space Station",
+                sourceId = "25544",
+                sourceType = SourceType.CELESTRAK,
+                now = NOW,
+            )
 
         assertThat(obj.status).isEqualTo(ObjectStatus.ACTIVE)
         assertThat(obj.createdAt).isEqualTo(NOW)

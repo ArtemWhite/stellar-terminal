@@ -11,7 +11,11 @@ import java.util.UUID
 class GetTimelineUseCase(
     private val repository: SatelliteRepository,
 ) {
-    fun execute(objectId: UUID, page: Int = 0, size: Int = 20): PageResult<OrbitSnapshot> {
+    fun execute(
+        objectId: UUID,
+        page: Int = 0,
+        size: Int = 20,
+    ): PageResult<OrbitSnapshot> {
         if (repository.findSatellite(objectId) == null) {
             throw SatelliteNotFoundException(objectId)
         }

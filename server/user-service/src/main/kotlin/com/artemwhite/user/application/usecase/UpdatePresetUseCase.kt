@@ -10,7 +10,11 @@ import java.util.UUID
 class UpdatePresetUseCase(
     private val presetRepository: VisualizationPresetRepository,
 ) {
-    fun execute(id: UUID, colors: String, scale: Double): VisualizationPreset {
+    fun execute(
+        id: UUID,
+        colors: String,
+        scale: Double,
+    ): VisualizationPreset {
         val preset = presetRepository.findById(id) ?: throw PresetNotFoundException(id)
         preset.update(colors, scale)
         return presetRepository.save(preset)

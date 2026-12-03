@@ -7,5 +7,8 @@ import org.springframework.data.jpa.repository.JpaRepository
 import java.util.UUID
 
 interface OrbitSnapshotJpaRepository : JpaRepository<OrbitSnapshotEntity, UUID> {
-    fun findByObjectIdOrderByCalculatedAtAsc(objectId: UUID, pageable: Pageable): Page<OrbitSnapshotEntity>
+    fun findByObjectIdOrderByCalculatedAtAsc(
+        objectId: UUID,
+        pageable: Pageable,
+    ): Page<OrbitSnapshotEntity>
 }

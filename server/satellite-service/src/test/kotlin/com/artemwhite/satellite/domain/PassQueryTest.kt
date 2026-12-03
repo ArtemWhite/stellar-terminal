@@ -6,7 +6,6 @@ import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
 
 class PassQueryTest {
-
     @Test
     fun `builder applies defaults`() {
         val query = PassQuery.builder().build()
@@ -18,11 +17,12 @@ class PassQueryTest {
 
     @Test
     fun `builder applies custom values`() {
-        val query = PassQuery.builder()
-            .minElevationDeg(25.0)
-            .windowSeconds(3_600L)
-            .stepSeconds(30L)
-            .build()
+        val query =
+            PassQuery.builder()
+                .minElevationDeg(25.0)
+                .windowSeconds(3_600L)
+                .stepSeconds(30L)
+                .build()
 
         assertThat(query.minElevationDeg).isEqualTo(25.0)
         assertThat(query.windowSeconds).isEqualTo(3_600L)

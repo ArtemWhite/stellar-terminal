@@ -7,7 +7,11 @@ import java.util.UUID
 interface NotificationRepository {
     fun findById(id: UUID): Notification?
 
-    fun findByUser(userId: UUID, page: Int, size: Int): PageResult<Notification>
+    fun findByUser(
+        userId: UUID,
+        page: Int,
+        size: Int,
+    ): PageResult<Notification>
 
     fun save(notification: Notification): Notification
 }

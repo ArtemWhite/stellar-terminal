@@ -16,7 +16,6 @@ import org.junit.jupiter.api.Test
 import java.util.UUID
 
 class HandleSatelliteEventUseCaseTest {
-
     private val favorites = FakeFavoriteRepository()
     private val users = FakeUserRepository()
     private val notifications = FakeNotificationRepository()

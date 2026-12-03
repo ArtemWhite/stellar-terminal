@@ -6,13 +6,12 @@ import com.artemwhite.satellite.testutil.FakeSatelliteRepository
 import com.artemwhite.satellite.testutil.SatelliteFixtures.NOW
 import com.artemwhite.satellite.testutil.SatelliteFixtures.SAMPLE_POSITION
 import com.artemwhite.satellite.testutil.SatelliteFixtures.satellite
-import java.util.UUID
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
+import java.util.UUID
 
 class GetTimelineUseCaseTest {
-
     private val repository = FakeSatelliteRepository()
     private val useCase = GetTimelineUseCase(repository)
 
@@ -34,7 +33,9 @@ class GetTimelineUseCaseTest {
     fun `paginates snapshots`() {
         val sat = satellite()
         repository.saveSatellite(sat)
-        repeat(3) { repository.saveSnapshot(sat.objectId, OrbitSnapshot(SAMPLE_POSITION, NOW.plusSeconds(it.toLong()))) }
+        repeat(
+            3,
+        ) { repository.saveSnapshot(sat.objectId, OrbitSnapshot(SAMPLE_POSITION, NOW.plusSeconds(it.toLong()))) }
 
         val first = useCase.execute(sat.objectId, page = 0, size = 2)
         val second = useCase.execute(sat.objectId, page = 1, size = 2)

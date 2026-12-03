@@ -10,12 +10,11 @@ import com.artemwhite.satellite.testutil.SatelliteFixtures.NOW
 import com.artemwhite.satellite.testutil.SatelliteFixtures.SAMPLE_POSITION
 import com.artemwhite.satellite.testutil.SatelliteFixtures.satellite
 import com.artemwhite.shared.model.enums.ObjectStatus
-import java.util.UUID
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
+import java.util.UUID
 
 class SatellitePersistenceMapperTest {
-
     @Test
     fun `maps a satellite entity to a domain object`() {
         val entity = SatelliteEntity(ISS_OBJECT_ID, 25544, ObjectStatus.DECAYED)
@@ -60,17 +59,18 @@ class SatellitePersistenceMapperTest {
 
     @Test
     fun `maps an orbit snapshot entity to a domain object`() {
-        val entity = OrbitSnapshotEntity(
-            UUID.randomUUID(),
-            ISS_OBJECT_ID,
-            SAMPLE_POSITION.x,
-            SAMPLE_POSITION.y,
-            SAMPLE_POSITION.z,
-            SAMPLE_POSITION.vx,
-            SAMPLE_POSITION.vy,
-            SAMPLE_POSITION.vz,
-            NOW,
-        )
+        val entity =
+            OrbitSnapshotEntity(
+                UUID.randomUUID(),
+                ISS_OBJECT_ID,
+                SAMPLE_POSITION.x,
+                SAMPLE_POSITION.y,
+                SAMPLE_POSITION.z,
+                SAMPLE_POSITION.vx,
+                SAMPLE_POSITION.vy,
+                SAMPLE_POSITION.vz,
+                NOW,
+            )
 
         val domain = entity.toDomain()
 

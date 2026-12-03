@@ -26,7 +26,6 @@ class PresetController(
     private val updatePreset: UpdatePresetUseCase,
     private val listPresets: ListPresetsUseCase,
 ) {
-
     @GetMapping("/api/v1/users/{userId}/presets")
     fun list(
         @PathVariable userId: UUID,
@@ -37,12 +36,16 @@ class PresetController(
 
     @PostMapping("/api/v1/users/{userId}/presets")
     @ResponseStatus(HttpStatus.CREATED)
-    fun save(@PathVariable userId: UUID, @Valid @RequestBody request: PresetRequest): PresetResponse =
-        savePreset.execute(SavePresetCommand(userId, request.colors, request.scale)).toResponse()
+    fun save(
+        @PathVariable userId: UUID,
+        @Valid @RequestBody request: PresetRequest,
+    ): PresetResponse = savePreset.execute(SavePresetCommand(userId, request.colors, request.scale)).toResponse()
 
     @PutMapping("/api/v1/presets/{id}")
-    fun update(@PathVariable id: UUID, @Valid @RequestBody request: PresetRequest): PresetResponse =
-        updatePreset.execute(id, request.colors, request.scale).toResponse()
+    fun update(
+        @PathVariable id: UUID,
+        @Valid @RequestBody request: PresetRequest,
+    ): PresetResponse = updatePreset.execute(id, request.colors, request.scale).toResponse()
 
     companion object {
         private const val MAX_PAGE_SIZE = 100

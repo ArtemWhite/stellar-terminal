@@ -8,7 +8,6 @@ import org.junit.jupiter.api.Test
 import java.util.UUID
 
 class FavoriteTest {
-
     @Test
     fun `records the bookmark timestamp`() {
         val userId = UUID.randomUUID()

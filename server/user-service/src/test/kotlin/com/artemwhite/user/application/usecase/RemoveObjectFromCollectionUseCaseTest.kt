@@ -10,7 +10,6 @@ import org.junit.jupiter.api.Test
 import java.util.UUID
 
 class RemoveObjectFromCollectionUseCaseTest {
-
     private val repository = FakeCollectionRepository()
     private val useCase = RemoveObjectFromCollectionUseCase(repository)
 

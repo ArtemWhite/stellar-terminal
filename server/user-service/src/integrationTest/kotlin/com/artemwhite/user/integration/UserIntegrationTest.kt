@@ -9,7 +9,6 @@ import com.artemwhite.user.adapter.outbound.persistence.repositories.UserJpaRepo
 import com.artemwhite.user.adapter.outbound.persistence.repositories.VisualizationPresetJpaRepository
 import com.artemwhite.user.integration.UserTestConfig.RecordingNotificationSender
 import com.artemwhite.user.integration.UserTestConfig.StubObjectRegistryClient
-import java.util.UUID
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -29,12 +28,12 @@ import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 import org.springframework.test.web.servlet.setup.MockMvcBuilders
 import org.springframework.web.context.WebApplicationContext
 import tools.jackson.databind.json.JsonMapper
+import java.util.UUID
 
 @SpringBootTest
 @ActiveProfiles("integration")
 @Import(UserTestConfig::class)
 class UserIntegrationTest {
-
     @Autowired
     lateinit var context: WebApplicationContext
 
@@ -148,14 +147,16 @@ class UserIntegrationTest {
 
         assertThat(sender.sent).hasSize(1)
 
-        val result = mockMvc.perform(get("/api/v1/users/{userId}/notifications", userId))
-            .andExpect(status().isOk)
-            .andExpect(jsonPath("$.total").value(1))
-            .andExpect(jsonPath("$.items[0].read").value(false))
-            .andReturn()
+        val result =
+            mockMvc.perform(get("/api/v1/users/{userId}/notifications", userId))
+                .andExpect(status().isOk)
+                .andExpect(jsonPath("$.total").value(1))
+                .andExpect(jsonPath("$.items[0].read").value(false))
+                .andReturn()
 
-        val notificationId = objectMapper.readTree(result.response.contentAsString)
-            .get("items")[0].get("id").asText()
+        val notificationId =
+            objectMapper.readTree(result.response.contentAsString)
+                .get("items")[0].get("id").asString()
 
         mockMvc.perform(patch("/api/v1/notifications/{id}/read", UUID.fromString(notificationId)))
             .andExpect(status().isOk)
@@ -166,16 +167,17 @@ class UserIntegrationTest {
     fun `collection full lifecycle`() {
         val userId = registerUser("collector", "collector@example.com")
 
-        val created = mockMvc.perform(
-            post("/api/v1/users/{userId}/collections", userId)
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("""{"name":"My favourites"}"""),
-        )
-            .andExpect(status().isCreated)
-            .andExpect(jsonPath("$.name").value("My favourites"))
-            .andReturn()
+        val created =
+            mockMvc.perform(
+                post("/api/v1/users/{userId}/collections", userId)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("""{"name":"My favourites"}"""),
+            )
+                .andExpect(status().isCreated)
+                .andExpect(jsonPath("$.name").value("My favourites"))
+                .andReturn()
 
-        val collectionId = objectMapper.readTree(created.response.contentAsString).get("id").asText()
+        val collectionId = objectMapper.readTree(created.response.contentAsString).get("id").asString()
 
         mockMvc.perform(
             post("/api/v1/collections/{id}/objects", UUID.fromString(collectionId))
@@ -203,16 +205,17 @@ class UserIntegrationTest {
     fun `preset save update and list flow`() {
         val userId = registerUser("viewer", "viewer@example.com")
 
-        val saved = mockMvc.perform(
-            post("/api/v1/users/{userId}/presets", userId)
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("""{"colors":"#00ff00","scale":2.0}"""),
-        )
-            .andExpect(status().isCreated)
-            .andExpect(jsonPath("$.colors").value("#00ff00"))
-            .andReturn()
+        val saved =
+            mockMvc.perform(
+                post("/api/v1/users/{userId}/presets", userId)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("""{"colors":"#00ff00","scale":2.0}"""),
+            )
+                .andExpect(status().isCreated)
+                .andExpect(jsonPath("$.colors").value("#00ff00"))
+                .andReturn()
 
-        val presetId = objectMapper.readTree(saved.response.contentAsString).get("id").asText()
+        val presetId = objectMapper.readTree(saved.response.contentAsString).get("id").asString()
 
         mockMvc.perform(
             put("/api/v1/presets/{id}", UUID.fromString(presetId))
@@ -269,16 +272,21 @@ class UserIntegrationTest {
             .andExpect(jsonPath("$.type").value("object-not-found"))
     }
 
-    private fun registerUser(nickname: String, email: String, password: String = "secret123"): UUID {
-        val result = mockMvc.perform(
-            post("/api/v1/auth/register")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("""{"nickname":"$nickname","email":"$email","password":"$password"}"""),
-        )
-            .andExpect(status().isCreated)
-            .andReturn()
+    private fun registerUser(
+        nickname: String,
+        email: String,
+        password: String = "secret123",
+    ): UUID {
+        val result =
+            mockMvc.perform(
+                post("/api/v1/auth/register")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("""{"nickname":"$nickname","email":"$email","password":"$password"}"""),
+            )
+                .andExpect(status().isCreated)
+                .andReturn()
 
-        return UUID.fromString(objectMapper.readTree(result.response.contentAsString).get("id").asText())
+        return UUID.fromString(objectMapper.readTree(result.response.contentAsString).get("id").asString())
     }
 
     companion object {

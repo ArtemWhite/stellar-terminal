@@ -14,47 +14,54 @@ import com.artemwhite.satellite.domain.models.Position
 import com.artemwhite.satellite.domain.models.Satellite
 import com.artemwhite.satellite.domain.models.SyncReport
 
-fun RegisterSatelliteRequest.toCommand(): RegisterSatelliteCommand = RegisterSatelliteCommand(
-    objectId = objectId,
-    noradId = noradId,
-)
+fun RegisterSatelliteRequest.toCommand(): RegisterSatelliteCommand =
+    RegisterSatelliteCommand(
+        objectId = objectId,
+        noradId = noradId,
+    )
 
-fun Position.toResponse(): PositionResponse = PositionResponse(
-    x = x,
-    y = y,
-    z = z,
-    vx = vx,
-    vy = vy,
-    vz = vz,
-)
+fun Position.toResponse(): PositionResponse =
+    PositionResponse(
+        x = x,
+        y = y,
+        z = z,
+        vx = vx,
+        vy = vy,
+        vz = vz,
+    )
 
-fun PassPrediction.toResponse(): PassPredictionResponse = PassPredictionResponse(
-    objectId = objectId,
-    start = start,
-    end = end,
-    maxElevation = maxElevation,
-)
+fun PassPrediction.toResponse(): PassPredictionResponse =
+    PassPredictionResponse(
+        objectId = objectId,
+        start = start,
+        end = end,
+        maxElevation = maxElevation,
+    )
 
-fun OrbitSnapshot.toResponse(): OrbitSnapshotResponse = OrbitSnapshotResponse(
-    position = position.toResponse(),
-    calculatedAt = calculatedAt,
-)
+fun OrbitSnapshot.toResponse(): OrbitSnapshotResponse =
+    OrbitSnapshotResponse(
+        position = position.toResponse(),
+        calculatedAt = calculatedAt,
+    )
 
-fun PageResult<OrbitSnapshot>.toResponse(): PageResult<OrbitSnapshotResponse> = PageResult(
-    items = items.map { it.toResponse() },
-    page = page,
-    size = size,
-    total = total,
-)
+fun PageResult<OrbitSnapshot>.toResponse(): PageResult<OrbitSnapshotResponse> =
+    PageResult(
+        items = items.map { it.toResponse() },
+        page = page,
+        size = size,
+        total = total,
+    )
 
-fun Satellite.toResponse(): SatelliteResponse = SatelliteResponse(
-    objectId = objectId,
-    noradId = noradId,
-    status = status,
-)
+fun Satellite.toResponse(): SatelliteResponse =
+    SatelliteResponse(
+        objectId = objectId,
+        noradId = noradId,
+        status = status,
+    )
 
-fun SyncReport.toResponse(): SyncReportResponse = SyncReportResponse(
-    updated = updated,
-    failed = failed,
-    decayed = decayed,
-)
+fun SyncReport.toResponse(): SyncReportResponse =
+    SyncReportResponse(
+        updated = updated,
+        failed = failed,
+        decayed = decayed,
+    )

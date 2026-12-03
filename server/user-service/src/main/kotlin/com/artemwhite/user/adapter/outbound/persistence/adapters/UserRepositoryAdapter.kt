@@ -13,12 +13,9 @@ import java.util.UUID
 class UserRepositoryAdapter(
     private val jpaRepository: UserJpaRepository,
 ) : UserRepository {
+    override fun findById(id: UUID): User? = jpaRepository.findById(id).map { it.toDomain() }.orElse(null)
 
-    override fun findById(id: UUID): User? =
-        jpaRepository.findById(id).map { it.toDomain() }.orElse(null)
-
-    override fun findByEmail(email: Email): User? =
-        jpaRepository.findByEmail(email.value)?.toDomain()
+    override fun findByEmail(email: Email): User? = jpaRepository.findByEmail(email.value)?.toDomain()
 
     override fun existsByEmail(email: Email): Boolean = jpaRepository.existsByEmail(email.value)
 

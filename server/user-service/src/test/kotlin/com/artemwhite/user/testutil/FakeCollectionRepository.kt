@@ -6,12 +6,15 @@ import com.artemwhite.user.domain.ports.outbound.CollectionRepository
 import java.util.UUID
 
 class FakeCollectionRepository : CollectionRepository {
-
     val store = LinkedHashMap<UUID, Collection>()
 
     override fun findById(id: UUID): Collection? = store[id]
 
-    override fun findByUser(userId: UUID, page: Int, size: Int): PageResult<Collection> {
+    override fun findByUser(
+        userId: UUID,
+        page: Int,
+        size: Int,
+    ): PageResult<Collection> {
         val all = store.values.filter { it.userId == userId }.sortedBy { it.name }
         val from = page * size
         return PageResult(

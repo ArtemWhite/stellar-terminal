@@ -9,8 +9,6 @@ import com.artemwhite.user.application.usecase.ResolvedFavorite
 import com.artemwhite.user.domain.events.DecayedEvent
 import com.artemwhite.user.domain.events.PassOverEvent
 import com.artemwhite.user.domain.events.StatusChangedEvent
-import com.artemwhite.user.domain.models.Collection
-import com.artemwhite.user.domain.models.Favorite
 import com.artemwhite.user.domain.models.PageResult
 import com.artemwhite.user.testutil.UserFixtures.NOW
 import com.artemwhite.user.testutil.UserFixtures.OBJECT_ID
@@ -25,7 +23,6 @@ import org.junit.jupiter.api.Test
 import java.util.UUID
 
 class UserWebMapperTest {
-
     @Test
     fun `maps a register request to a command`() {
         val command = RegisterUserRequest("tester", "test@example.com", "secret123").toCommand()
@@ -109,7 +106,13 @@ class UserWebMapperTest {
 
     @Test
     fun `maps a status-changed event request`() {
-        val event = SatelliteEventRequest(OBJECT_ID, ObjectStatus.DECAYED, EventType.STATUS_CHANGED, NOW).toDomainEvent()
+        val event =
+            SatelliteEventRequest(
+                OBJECT_ID,
+                ObjectStatus.DECAYED,
+                EventType.STATUS_CHANGED,
+                NOW,
+            ).toDomainEvent()
 
         assertThat(event).isInstanceOf(StatusChangedEvent::class.java)
         assertThat((event as StatusChangedEvent).status).isEqualTo(ObjectStatus.DECAYED)

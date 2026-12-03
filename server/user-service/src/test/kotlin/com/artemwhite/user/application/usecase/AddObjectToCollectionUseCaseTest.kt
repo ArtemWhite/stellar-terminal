@@ -10,7 +10,6 @@ import org.junit.jupiter.api.Test
 import java.util.UUID
 
 class AddObjectToCollectionUseCaseTest {
-
     private val repository = FakeCollectionRepository()
     private val useCase = AddObjectToCollectionUseCase(repository)
 

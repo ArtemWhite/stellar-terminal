@@ -7,5 +7,8 @@ import java.util.UUID
 interface ObjectRegistryClient {
     fun getObject(objectId: UUID): ObjectRef
 
-    fun updateStatus(objectId: UUID, status: ObjectStatus)
+    fun updateStatus(
+        objectId: UUID,
+        status: ObjectStatus,
+    )
 }

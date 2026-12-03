@@ -14,11 +14,13 @@ import java.util.UUID
 class NotificationRepositoryAdapter(
     private val jpaRepository: NotificationJpaRepository,
 ) : NotificationRepository {
+    override fun findById(id: UUID): Notification? = jpaRepository.findById(id).map { it.toDomain() }.orElse(null)
 
-    override fun findById(id: UUID): Notification? =
-        jpaRepository.findById(id).map { it.toDomain() }.orElse(null)
-
-    override fun findByUser(userId: UUID, page: Int, size: Int): PageResult<Notification> {
+    override fun findByUser(
+        userId: UUID,
+        page: Int,
+        size: Int,
+    ): PageResult<Notification> {
         val result = jpaRepository.findByUserIdOrderByCreatedAtDesc(userId, PageRequest.of(page, size))
         return PageResult(
             items = result.content.map { it.toDomain() },
@@ -28,6 +30,5 @@ class NotificationRepositoryAdapter(
         )
     }
 
-    override fun save(notification: Notification): Notification =
-        jpaRepository.save(notification.toEntity()).toDomain()
+    override fun save(notification: Notification): Notification = jpaRepository.save(notification.toEntity()).toDomain()
 }

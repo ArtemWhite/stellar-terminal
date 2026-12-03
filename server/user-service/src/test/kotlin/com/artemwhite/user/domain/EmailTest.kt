@@ -6,7 +6,6 @@ import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
 
 class EmailTest {
-
     @Test
     fun `accepts a well-formed address`() {
         assertThat(Email("user@example.com").value).isEqualTo("user@example.com")

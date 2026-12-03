@@ -23,7 +23,6 @@ import java.util.UUID
 @SpringBootTest
 @ActiveProfiles("integration")
 class SpaceObjectIntegrationTest {
-
     @Autowired
     lateinit var context: WebApplicationContext
 
@@ -43,17 +42,18 @@ class SpaceObjectIntegrationTest {
 
     @Test
     fun `creates and fetches an object end to end`() {
-        val response = mockMvc.perform(
-            post("/api/v1/objects")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(satelliteJson()),
-        )
-            .andExpect(status().isCreated)
-            .andExpect(jsonPath("$.name").value("ISS"))
-            .andExpect(jsonPath("$.status").value("ACTIVE"))
-            .andReturn().response.contentAsString
+        val response =
+            mockMvc.perform(
+                post("/api/v1/objects")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(satelliteJson()),
+            )
+                .andExpect(status().isCreated)
+                .andExpect(jsonPath("$.name").value("ISS"))
+                .andExpect(jsonPath("$.status").value("ACTIVE"))
+                .andReturn().response.contentAsString
 
-        val id = objectMapper.readTree(response).get("id").asText()
+        val id = objectMapper.readTree(response).get("id").asString()
 
         mockMvc.perform(get("/api/v1/objects/{id}", id))
             .andExpect(status().isOk)
@@ -213,9 +213,14 @@ class SpaceObjectIntegrationTest {
             .andExpect(jsonPath("$.type").value("invalid-category"))
     }
 
-    private fun createObject(name: String, category: String, subcategory: String?): String {
+    private fun createObject(
+        name: String,
+        category: String,
+        subcategory: String?,
+    ): String {
         val subcategoryField = subcategory?.let { "\"subcategory\": \"$it\"," } ?: ""
-        val payload = """
+        val payload =
+            """
             {
               "name": "$name",
               "category": "$category",
@@ -224,18 +229,20 @@ class SpaceObjectIntegrationTest {
               "sourceId": "src-1",
               "sourceType": "MANUAL"
             }
-        """.trimIndent()
+            """.trimIndent()
 
-        val response = mockMvc.perform(
-            post("/api/v1/objects").contentType(MediaType.APPLICATION_JSON).content(payload),
-        )
-            .andExpect(status().isCreated)
-            .andReturn().response.contentAsString
+        val response =
+            mockMvc.perform(
+                post("/api/v1/objects").contentType(MediaType.APPLICATION_JSON).content(payload),
+            )
+                .andExpect(status().isCreated)
+                .andReturn().response.contentAsString
 
-        return objectMapper.readTree(response).get("id").asText()
+        return objectMapper.readTree(response).get("id").asString()
     }
 
-    private fun satelliteJson(): String = """
+    private fun satelliteJson(): String =
+        """
         {
           "name": "ISS",
           "category": "SATELLITE",
@@ -244,5 +251,5 @@ class SpaceObjectIntegrationTest {
           "sourceId": "25544",
           "sourceType": "CELESTRAK"
         }
-    """.trimIndent()
+        """.trimIndent()
 }

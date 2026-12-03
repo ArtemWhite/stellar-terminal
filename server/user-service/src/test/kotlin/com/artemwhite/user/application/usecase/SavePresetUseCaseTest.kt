@@ -7,7 +7,6 @@ import org.junit.jupiter.api.Test
 import java.util.UUID
 
 class SavePresetUseCaseTest {
-
     private val repository = FakeVisualizationPresetRepository()
     private val useCase = SavePresetUseCase(repository)
 

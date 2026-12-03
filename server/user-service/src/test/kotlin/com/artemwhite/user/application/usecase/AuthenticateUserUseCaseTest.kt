@@ -12,7 +12,6 @@ import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
 
 class AuthenticateUserUseCaseTest {
-
     private val repository = FakeUserRepository()
     private val hasher = FakePasswordHasher()
     private val tokens = FakeTokenProvider()

@@ -2,14 +2,13 @@ package com.artemwhite.satellite.adapter.outbound.calculation
 
 import com.artemwhite.satellite.domain.models.Position
 import com.artemwhite.satellite.testutil.SatelliteFixtures.ISS_TLE
-import kotlin.math.PI
-import kotlin.math.sqrt
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.within
 import org.junit.jupiter.api.Test
+import kotlin.math.PI
+import kotlin.math.sqrt
 
 class Sgp4CalculatorTest {
-
     private val calculator = Sgp4Calculator(TleParser())
 
     @Test

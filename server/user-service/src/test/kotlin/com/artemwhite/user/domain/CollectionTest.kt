@@ -8,7 +8,6 @@ import org.junit.jupiter.api.Test
 import java.util.UUID
 
 class CollectionTest {
-
     @Test
     fun `rejects a blank name`() {
         assertThatThrownBy { Collection.create(UUID.randomUUID(), UUID.randomUUID(), "  ") }

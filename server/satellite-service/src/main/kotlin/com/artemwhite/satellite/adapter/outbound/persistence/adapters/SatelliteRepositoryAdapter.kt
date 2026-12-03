@@ -20,12 +20,10 @@ class SatelliteRepositoryAdapter(
     private val tleRecordJpaRepository: TleRecordJpaRepository,
     private val orbitSnapshotJpaRepository: OrbitSnapshotJpaRepository,
 ) : SatelliteRepository {
-
     override fun findSatellite(objectId: UUID): Satellite? =
         satelliteJpaRepository.findById(objectId).map { it.toDomain() }.orElse(null)
 
-    override fun findAll(): List<Satellite> =
-        satelliteJpaRepository.findAll().map { it.toDomain() }
+    override fun findAll(): List<Satellite> = satelliteJpaRepository.findAll().map { it.toDomain() }
 
     override fun saveSatellite(satellite: Satellite): Satellite =
         satelliteJpaRepository.save(satellite.toEntity()).toDomain()
@@ -33,14 +31,21 @@ class SatelliteRepositoryAdapter(
     override fun findTle(objectId: UUID): TleRecord? =
         tleRecordJpaRepository.findById(objectId).map { it.toDomain() }.orElse(null)
 
-    override fun saveTle(objectId: UUID, tle: TleRecord): TleRecord =
-        tleRecordJpaRepository.save(tle.toEntity(objectId)).toDomain()
+    override fun saveTle(
+        objectId: UUID,
+        tle: TleRecord,
+    ): TleRecord = tleRecordJpaRepository.save(tle.toEntity(objectId)).toDomain()
 
-    override fun findSnapshots(objectId: UUID, page: Int, size: Int): PageResult<OrbitSnapshot> {
-        val result = orbitSnapshotJpaRepository.findByObjectIdOrderByCalculatedAtAsc(
-            objectId,
-            PageRequest.of(page, size),
-        )
+    override fun findSnapshots(
+        objectId: UUID,
+        page: Int,
+        size: Int,
+    ): PageResult<OrbitSnapshot> {
+        val result =
+            orbitSnapshotJpaRepository.findByObjectIdOrderByCalculatedAtAsc(
+                objectId,
+                PageRequest.of(page, size),
+            )
         return PageResult(
             items = result.content.map { it.toDomain() },
             page = page,
@@ -49,6 +54,8 @@ class SatelliteRepositoryAdapter(
         )
     }
 
-    override fun saveSnapshot(objectId: UUID, snapshot: OrbitSnapshot): OrbitSnapshot =
-        orbitSnapshotJpaRepository.save(snapshot.toEntity(objectId)).toDomain()
+    override fun saveSnapshot(
+        objectId: UUID,
+        snapshot: OrbitSnapshot,
+    ): OrbitSnapshot = orbitSnapshotJpaRepository.save(snapshot.toEntity(objectId)).toDomain()
 }

@@ -14,10 +14,8 @@ import java.util.UUID
 class SatelliteEntity(
     @Id
     val objectId: UUID,
-
     @Column(nullable = false, unique = true)
     var noradId: Int,
-
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     var status: ObjectStatus,

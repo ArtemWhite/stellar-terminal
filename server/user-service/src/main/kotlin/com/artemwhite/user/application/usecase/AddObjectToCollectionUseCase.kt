@@ -10,9 +10,13 @@ import java.util.UUID
 class AddObjectToCollectionUseCase(
     private val collectionRepository: CollectionRepository,
 ) {
-    fun execute(collectionId: UUID, objectId: UUID): Collection {
-        val collection = collectionRepository.findById(collectionId)
-            ?: throw CollectionNotFoundException(collectionId)
+    fun execute(
+        collectionId: UUID,
+        objectId: UUID,
+    ): Collection {
+        val collection =
+            collectionRepository.findById(collectionId)
+                ?: throw CollectionNotFoundException(collectionId)
         collection.addObject(objectId)
         return collectionRepository.save(collection)
     }

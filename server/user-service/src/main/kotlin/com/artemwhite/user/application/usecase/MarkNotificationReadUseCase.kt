@@ -11,8 +11,9 @@ class MarkNotificationReadUseCase(
     private val notificationRepository: NotificationRepository,
 ) {
     fun execute(id: UUID): Notification {
-        val notification = notificationRepository.findById(id)
-            ?: throw NotificationNotFoundException(id)
+        val notification =
+            notificationRepository.findById(id)
+                ?: throw NotificationNotFoundException(id)
         notification.markAsRead()
         return notificationRepository.save(notification)
     }

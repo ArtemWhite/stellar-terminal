@@ -10,6 +10,9 @@ import java.util.UUID
 class ListNotificationsUseCase(
     private val notificationRepository: NotificationRepository,
 ) {
-    fun execute(userId: UUID, page: Int, size: Int): PageResult<Notification> =
-        notificationRepository.findByUser(userId, page, size)
+    fun execute(
+        userId: UUID,
+        page: Int,
+        size: Int,
+    ): PageResult<Notification> = notificationRepository.findByUser(userId, page, size)
 }

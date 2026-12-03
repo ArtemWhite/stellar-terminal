@@ -15,7 +15,6 @@ import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
 
 class RegisterUserUseCaseTest {
-
     private val repository = FakeUserRepository()
     private val hasher = FakePasswordHasher()
     private val clock = Clock { NOW }

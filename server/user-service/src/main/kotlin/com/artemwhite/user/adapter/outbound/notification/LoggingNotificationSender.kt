@@ -10,7 +10,10 @@ import org.springframework.stereotype.Component
 class LoggingNotificationSender : NotificationSender {
     private val log = LoggerFactory.getLogger(LoggingNotificationSender::class.java)
 
-    override fun send(user: User, notification: Notification) {
+    override fun send(
+        user: User,
+        notification: Notification,
+    ) {
         log.info("Sending notification {} to user {} ({}): {}", notification.id, user.id, user.email, notification.text)
     }
 }

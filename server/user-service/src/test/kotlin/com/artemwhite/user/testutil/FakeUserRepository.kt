@@ -6,7 +6,6 @@ import com.artemwhite.user.domain.ports.outbound.UserRepository
 import java.util.UUID
 
 class FakeUserRepository : UserRepository {
-
     val store = LinkedHashMap<UUID, User>()
 
     override fun findById(id: UUID): User? = store[id]

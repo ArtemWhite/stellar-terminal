@@ -20,22 +20,23 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 
 class AdminControllerTest {
-
     private val repository = FakeSatelliteRepository()
     private val registry = FakeObjectRegistryClient()
     private val clock = Clock { NOW }
 
-    private val controller = AdminController(
-        SyncSatellitesUseCase(
-            repository = repository,
-            tleProvider = TleProvider { listOf(activeTle(NORAD_ISS)) },
-            calculator = PositionCalculator { _, _ -> SAMPLE_POSITION },
-            registry = registry,
-            eventPublisher = EventPublisher { },
-            clock = clock,
-        ),
-        RegisterSatelliteUseCase(repository),
-    )
+    private val controller =
+        AdminController(
+            SyncSatellitesUseCase(
+                repository = repository,
+                tleProvider = TleProvider { listOf(activeTle(NORAD_ISS)) },
+                calculator = PositionCalculator { _, _ -> SAMPLE_POSITION },
+                registry = registry,
+                eventPublisher = EventPublisher { },
+                clock = clock,
+                parallelism = 8,
+            ),
+            RegisterSatelliteUseCase(repository),
+        )
 
     @Test
     fun `register creates a satellite and returns it`() {

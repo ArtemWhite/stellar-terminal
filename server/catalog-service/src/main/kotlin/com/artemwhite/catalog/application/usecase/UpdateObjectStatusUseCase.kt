@@ -18,7 +18,10 @@ class UpdateObjectStatusUseCase(
     private val log = LoggerFactory.getLogger(UpdateObjectStatusUseCase::class.java)
 
     @Transactional
-    fun execute(id: UUID, newStatus: ObjectStatus): SpaceObject {
+    fun execute(
+        id: UUID,
+        newStatus: ObjectStatus,
+    ): SpaceObject {
         val spaceObject = repository.findById(id) ?: throw ObjectNotFoundException(id)
         spaceObject.changeStatus(newStatus, clock.now())
         val saved = repository.save(spaceObject)

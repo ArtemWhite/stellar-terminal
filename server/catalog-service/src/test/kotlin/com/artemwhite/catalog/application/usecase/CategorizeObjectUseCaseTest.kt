@@ -14,7 +14,6 @@ import org.junit.jupiter.api.Test
 import java.util.UUID
 
 class CategorizeObjectUseCaseTest {
-
     private val repository = FakeSpaceObjectRepository()
     private val clock = Clock { LATER }
     private val useCase = CategorizeObjectUseCase(repository, clock)

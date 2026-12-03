@@ -11,13 +11,10 @@ import java.util.UUID
 class VisualizationPresetEntity(
     @Id
     val id: UUID,
-
     @Column(name = "user_id", nullable = false)
     var userId: UUID,
-
     @Column(nullable = false)
     var colors: String,
-
     @Column(nullable = false)
     var scale: Double,
 )

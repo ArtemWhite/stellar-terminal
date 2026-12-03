@@ -12,17 +12,17 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 
 class SpaceObjectWebMapperTest {
-
     @Test
     fun `maps a request DTO to a command`() {
-        val request = CreateObjectRequest(
-            name = "ISS",
-            category = ObjectCategory.SATELLITE,
-            subcategory = null,
-            description = "International Space Station",
-            sourceId = "25544",
-            sourceType = SourceType.CELESTRAK,
-        )
+        val request =
+            CreateObjectRequest(
+                name = "ISS",
+                category = ObjectCategory.SATELLITE,
+                subcategory = null,
+                description = "International Space Station",
+                sourceId = "25544",
+                sourceType = SourceType.CELESTRAK,
+            )
 
         val command = request.toCommand()
 

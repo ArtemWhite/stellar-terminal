@@ -16,10 +16,11 @@ import org.springframework.web.bind.annotation.RestController
 class EventController(
     private val handleEvent: HandleSatelliteEventUseCase,
 ) {
-
     @PostMapping
     @ResponseStatus(HttpStatus.ACCEPTED)
-    fun handle(@Valid @RequestBody request: SatelliteEventRequest) {
+    fun handle(
+        @Valid @RequestBody request: SatelliteEventRequest,
+    ) {
         handleEvent.execute(request.toDomainEvent())
     }
 }

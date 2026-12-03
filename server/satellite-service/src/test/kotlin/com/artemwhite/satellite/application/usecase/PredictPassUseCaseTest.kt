@@ -16,7 +16,6 @@ import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
 
 class PredictPassUseCaseTest {
-
     private val repository = FakeSatelliteRepository()
     private val clock = Clock { NOW }
 
@@ -28,20 +27,21 @@ class PredictPassUseCaseTest {
         repository.saveTle(ISS_OBJECT_ID, ISS_TLE)
     }
 
-    private fun useCase(calculator: PositionCalculator) =
-        PredictPassUseCase(repository, calculator, clock)
+    private fun useCase(calculator: PositionCalculator) = PredictPassUseCase(repository, calculator, clock)
 
     @Test
     fun `groups contiguous above-horizon samples into a single pass`() {
         seeded()
-        val calculator = PositionCalculator { _, at ->
-            if (at.isBefore(NOW.plusSeconds(180))) zenith else nadir
-        }
+        val calculator =
+            PositionCalculator { _, at ->
+                if (at.isBefore(NOW.plusSeconds(180))) zenith else nadir
+            }
 
-        val passes = useCase(calculator).execute(
-            ISS_OBJECT_ID,
-            PassQuery.builder().windowSeconds(300).stepSeconds(60).build(),
-        )
+        val passes =
+            useCase(calculator).execute(
+                ISS_OBJECT_ID,
+                PassQuery.builder().windowSeconds(300).stepSeconds(60).build(),
+            )
 
         assertThat(passes).hasSize(1)
         assertThat(passes[0].objectId).isEqualTo(ISS_OBJECT_ID)
@@ -55,10 +55,11 @@ class PredictPassUseCaseTest {
         seeded()
         val calculator = PositionCalculator { _, _ -> nadir }
 
-        val passes = useCase(calculator).execute(
-            ISS_OBJECT_ID,
-            PassQuery.builder().windowSeconds(300).stepSeconds(60).build(),
-        )
+        val passes =
+            useCase(calculator).execute(
+                ISS_OBJECT_ID,
+                PassQuery.builder().windowSeconds(300).stepSeconds(60).build(),
+            )
 
         assertThat(passes).isEmpty()
     }
@@ -68,10 +69,11 @@ class PredictPassUseCaseTest {
         seeded()
         val calculator = PositionCalculator { _, _ -> zenith }
 
-        val passes = useCase(calculator).execute(
-            ISS_OBJECT_ID,
-            PassQuery.builder().windowSeconds(300).stepSeconds(60).build(),
-        )
+        val passes =
+            useCase(calculator).execute(
+                ISS_OBJECT_ID,
+                PassQuery.builder().windowSeconds(300).stepSeconds(60).build(),
+            )
 
         assertThat(passes).hasSize(1)
         assertThat(passes[0].start).isEqualTo(NOW)
