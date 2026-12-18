@@ -7,4 +7,5 @@ enum class SatelliteSubcategory {
     MILITARY,
     WEATHER,
     EARTH_OBSERVATION,
+    STATION,
 }

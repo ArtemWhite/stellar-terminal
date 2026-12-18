@@ -4,6 +4,7 @@ import com.artemwhite.catalog.domain.models.PageResult
 import com.artemwhite.catalog.domain.models.SearchFilter
 import com.artemwhite.catalog.domain.models.SpaceObject
 import com.artemwhite.catalog.domain.ports.outbound.SpaceObjectRepository
+import com.artemwhite.shared.model.enums.SourceType
 import java.util.UUID
 
 /**
@@ -16,6 +17,9 @@ class FakeSpaceObjectRepository : SpaceObjectRepository {
     override fun findById(id: UUID): SpaceObject? = store[id]
 
     override fun existsById(id: UUID): Boolean = store.containsKey(id)
+
+    override fun findBySource(sourceType: SourceType, sourceId: String): SpaceObject? =
+        store.values.firstOrNull { it.sourceType == sourceType && it.sourceId == sourceId }
 
     override fun search(filter: SearchFilter): PageResult<SpaceObject> {
         val filtered =

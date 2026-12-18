@@ -28,6 +28,10 @@ fun ModelObjectCategory.toGrpc(): ObjectCategory =
         ModelObjectCategory.PLANET -> ObjectCategory.OBJECT_CATEGORY_PLANET
         ModelObjectCategory.NEBULA -> ObjectCategory.OBJECT_CATEGORY_NEBULA
         ModelObjectCategory.GALAXY -> ObjectCategory.OBJECT_CATEGORY_GALAXY
+        ModelObjectCategory.MOON -> ObjectCategory.OBJECT_CATEGORY_MOON
+        ModelObjectCategory.ASTEROID -> ObjectCategory.OBJECT_CATEGORY_ASTEROID
+        ModelObjectCategory.COMET -> ObjectCategory.OBJECT_CATEGORY_COMET
+        ModelObjectCategory.EXOPLANET -> ObjectCategory.OBJECT_CATEGORY_EXOPLANET
     }
 
 fun ObjectCategory.toDomain(): ModelObjectCategory =
@@ -37,6 +41,10 @@ fun ObjectCategory.toDomain(): ModelObjectCategory =
         ObjectCategory.OBJECT_CATEGORY_PLANET -> ModelObjectCategory.PLANET
         ObjectCategory.OBJECT_CATEGORY_NEBULA -> ModelObjectCategory.NEBULA
         ObjectCategory.OBJECT_CATEGORY_GALAXY -> ModelObjectCategory.GALAXY
+        ObjectCategory.OBJECT_CATEGORY_MOON -> ModelObjectCategory.MOON
+        ObjectCategory.OBJECT_CATEGORY_ASTEROID -> ModelObjectCategory.ASTEROID
+        ObjectCategory.OBJECT_CATEGORY_COMET -> ModelObjectCategory.COMET
+        ObjectCategory.OBJECT_CATEGORY_EXOPLANET -> ModelObjectCategory.EXOPLANET
         ObjectCategory.OBJECT_CATEGORY_UNSPECIFIED, ObjectCategory.UNRECOGNIZED -> ModelObjectCategory.SATELLITE
     }
 

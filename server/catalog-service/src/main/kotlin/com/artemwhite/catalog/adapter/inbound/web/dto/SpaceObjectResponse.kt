@@ -1,5 +1,6 @@
 package com.artemwhite.catalog.adapter.inbound.web.dto
 
+import com.artemwhite.catalog.domain.models.OrbitalElements
 import com.artemwhite.shared.model.enums.ObjectCategory
 import com.artemwhite.shared.model.enums.ObjectStatus
 import com.artemwhite.shared.model.enums.SatelliteSubcategory
@@ -18,4 +19,6 @@ data class SpaceObjectResponse(
     val status: ObjectStatus,
     val createdAt: Instant,
     val updatedAt: Instant,
+    val orbitalElements: OrbitalElements?,
+    val parentObjectId: UUID?,
 )

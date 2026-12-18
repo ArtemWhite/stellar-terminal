@@ -1,7 +1,9 @@
 package com.artemwhite.catalog.adapter.outbound.persistence.mappers
 
 import com.artemwhite.catalog.adapter.outbound.persistence.entities.SpaceObjectEntity
+import com.artemwhite.catalog.domain.models.OrbitalElements
 import com.artemwhite.catalog.testutil.SpaceObjectFixtures.NOW
+import com.artemwhite.catalog.testutil.SpaceObjectFixtures.planet
 import com.artemwhite.catalog.testutil.SpaceObjectFixtures.satellite
 import com.artemwhite.shared.model.enums.ObjectCategory
 import com.artemwhite.shared.model.enums.ObjectStatus
@@ -26,6 +28,14 @@ class SpaceObjectMapperTest {
                 status = ObjectStatus.ACTIVE,
                 createdAt = NOW,
                 updatedAt = NOW,
+                semiMajorAxisAu = null,
+                eccentricity = null,
+                inclinationDeg = null,
+                ascendingNodeDeg = null,
+                periapsisDeg = null,
+                meanAnomalyDeg = null,
+                periodDays = null,
+                parentObjectId = null,
             )
 
         val domain = entity.toDomain()
@@ -58,5 +68,56 @@ class SpaceObjectMapperTest {
         assertThat(entity.status).isEqualTo(domain.status)
         assertThat(entity.createdAt).isEqualTo(domain.createdAt)
         assertThat(entity.updatedAt).isEqualTo(domain.updatedAt)
+    }
+
+    @Test
+    fun `maps orbital elements and parent to and from an entity`() {
+        val parent = UUID.randomUUID()
+        val domain = planet(parentObjectId = parent)
+
+        val entity = domain.toEntity()
+
+        assertThat(entity.semiMajorAxisAu).isEqualTo(5.2)
+        assertThat(entity.eccentricity).isEqualTo(0.05)
+        assertThat(entity.inclinationDeg).isEqualTo(1.3)
+        assertThat(entity.ascendingNodeDeg).isEqualTo(100.5)
+        assertThat(entity.periapsisDeg).isEqualTo(273.5)
+        assertThat(entity.meanAnomalyDeg).isEqualTo(261.1)
+        assertThat(entity.periodDays).isEqualTo(4332.6)
+        assertThat(entity.parentObjectId).isEqualTo(parent)
+
+        val restored = entity.toDomain()
+        assertThat(restored.orbitalElements).isEqualTo(domain.orbitalElements)
+        assertThat(restored.parentObjectId).isEqualTo(parent)
+    }
+
+    @Test
+    fun `maps a null orbitalElements to null columns`() {
+        val domain = satellite()
+
+        val entity = domain.toEntity()
+
+        assertThat(entity.semiMajorAxisAu).isNull()
+        assertThat(entity.parentObjectId).isNull()
+        assertThat(entity.toDomain().orbitalElements).isNull()
+    }
+
+    @Test
+    fun `maps partial orbital elements without losing present values`() {
+        val partial =
+            OrbitalElements(
+                semiMajorAxisAu = 1.0,
+                eccentricity = null,
+                inclinationDeg = null,
+                nodeDeg = null,
+                argumentOfPeriapsisDeg = null,
+                meanAnomalyDeg = null,
+                periodDays = 365.25,
+            )
+        val domain = planet(orbitalElements = partial)
+
+        val restored = domain.toEntity().toDomain()
+
+        assertThat(restored.orbitalElements).isEqualTo(partial)
     }
 }

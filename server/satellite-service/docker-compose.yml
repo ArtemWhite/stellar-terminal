@@ -16,7 +16,7 @@ services:
       retries: 10
 
   kafka:
-    image: bitnami/kafka:3.7
+    image: bitnamilegacy/kafka:3.7
     environment:
       ALLOW_PLAINTEXT_LISTENER: "yes"
       KAFKA_CFG_NODE_ID: 0
@@ -47,7 +47,7 @@ services:
       DB_URL: jdbc:postgresql://postgres:5432/satellite
       DB_USERNAME: postgres
       DB_PASSWORD: postgres
-      SERVER_PORT: "8082"
+      SERVER_PORT: "8085"
       # catalog-service runs on the host (e.g. `./gradlew bootRun`); reach it via the gateway.
       CATALOG_GRPC_HOST: host.docker.internal
       CATALOG_GRPC_PORT: "9090"
@@ -57,7 +57,7 @@ services:
     extra_hosts:
       - "host.docker.internal:host-gateway"
     ports:
-      - "8082:8082"
+      - "8085:8085"
     depends_on:
       postgres:
         condition: service_healthy

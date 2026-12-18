@@ -8,7 +8,7 @@ services:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
     ports:
-      - "5432:5432"
+      - "5434:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
@@ -19,7 +19,7 @@ services:
       retries: 10
 
   kafka:
-    image: bitnami/kafka:3.7
+    image: bitnamilegacy/kafka:3.7
     environment:
       ALLOW_PLAINTEXT_LISTENER: "yes"
       KAFKA_CFG_NODE_ID: 0
@@ -52,8 +52,9 @@ services:
       DB_PASSWORD: postgres
       SERVER_PORT: "8080"
       GRPC_SERVER_PORT: "9090"
+      NASA_API_KEY: ${NASA_API_KEY:-}
     ports:
-      - "8080:8080"
+      - "8081:8080"
     depends_on:
       postgres:
         condition: service_healthy
@@ -67,14 +68,14 @@ services:
       DB_URL: jdbc:postgresql://postgres:5432/satellite
       DB_USERNAME: postgres
       DB_PASSWORD: postgres
-      SERVER_PORT: "8082"
+      SERVER_PORT: "8085"
       CATALOG_GRPC_HOST: catalog-service
       CATALOG_GRPC_PORT: "9090"
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
       EVENT_TOPIC: satellite-events
       CELESTRAK_URL: 'https://celestrak.org/NORAD/elements/gp.php?GROUP=active&FORMAT=tle'
     ports:
-      - "8082:8082"
+      - "8085:8085"
     depends_on:
       postgres:
         condition: service_healthy

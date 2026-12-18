@@ -1,0 +1,86 @@
+===== TEST RUN START Mon, Dec 14, 2026  1:08:27 AM =====
+
+===== [01:08:27] TESTING catalog-service =====
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/8.14.4/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+> Task :shared:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :processResources UP-TO-DATE
+> Task :processTestResources NO-SOURCE
+> Task :shared:extractIncludeProto UP-TO-DATE
+> Task :shared:extractProto UP-TO-DATE
+> Task :shared:generateProto UP-TO-DATE
+> Task :shared:compileKotlin UP-TO-DATE
+> Task :shared:compileJava UP-TO-DATE
+> Task :shared:processResources UP-TO-DATE
+> Task :shared:classes UP-TO-DATE
+> Task :shared:jar UP-TO-DATE
+> Task :compileKotlin UP-TO-DATE
+> Task :compileJava NO-SOURCE
+> Task :classes UP-TO-DATE
+> Task :jar SKIPPED
+> Task :compileTestKotlin UP-TO-DATE
+> Task :compileTestJava NO-SOURCE
+> Task :testClasses UP-TO-DATE
+> Task :test UP-TO-DATE
+
+BUILD SUCCESSFUL in 28s
+11 actionable tasks: 11 up-to-date
+===== [01:08:58] DONE catalog-service exit=0 =====
+
+===== [01:08:58] TESTING satellite-service =====
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/8.14.4/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+> Task :checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :processResources
+> Task :processTestResources NO-SOURCE
+> Task :shared:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :shared:extractIncludeProto UP-TO-DATE
+> Task :shared:extractProto UP-TO-DATE
+> Task :shared:generateProto UP-TO-DATE
+> Task :shared:compileKotlin UP-TO-DATE
+> Task :shared:compileJava UP-TO-DATE
+> Task :shared:processResources UP-TO-DATE
+> Task :shared:classes UP-TO-DATE
+> Task :shared:jar UP-TO-DATE
+> Task :compileKotlin UP-TO-DATE
+> Task :compileJava NO-SOURCE
+> Task :classes
+> Task :jar SKIPPED
+> Task :compileTestKotlin UP-TO-DATE
+> Task :compileTestJava NO-SOURCE
+> Task :testClasses UP-TO-DATE
+> Task :test
+
+BUILD SUCCESSFUL in 1m 6s
+11 actionable tasks: 2 executed, 9 up-to-date
+===== [01:10:08] DONE satellite-service exit=0 =====
+
+===== [01:10:08] TESTING user-service =====
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/8.14.4/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+> Task :shared:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :processResources UP-TO-DATE
+> Task :processTestResources NO-SOURCE
+> Task :shared:extractIncludeProto UP-TO-DATE
+> Task :shared:extractProto UP-TO-DATE
+> Task :shared:generateProto UP-TO-DATE
+> Task :shared:compileKotlin UP-TO-DATE
+> Task :shared:compileJava UP-TO-DATE
+> Task :shared:processResources UP-TO-DATE
+> Task :shared:classes UP-TO-DATE
+> Task :shared:jar UP-TO-DATE
+> Task :compileKotlin UP-TO-DATE
+> Task :compileJava NO-SOURCE
+> Task :classes UP-TO-DATE
+> Task :jar SKIPPED
+> Task :compileTestKotlin UP-TO-DATE
+> Task :compileTestJava NO-SOURCE
+> Task :testClasses UP-TO-DATE
+> Task :test UP-TO-DATE
+
+BUILD SUCCESSFUL in 53s
+11 actionable tasks: 11 up-to-date
+===== [01:11:03] DONE user-service exit=0 =====
+===== ALL TESTS FINISHED Mon, Dec 14, 2026  1:11:04 AM =====

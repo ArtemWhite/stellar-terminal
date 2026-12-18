@@ -39,4 +39,20 @@ class SpaceObjectEntity(
     var createdAt: Instant,
     @Column(nullable = false)
     var updatedAt: Instant,
+    @Column(name = "semi_major_axis_au")
+    var semiMajorAxisAu: Double?,
+    @Column
+    var eccentricity: Double?,
+    @Column(name = "inclination_deg")
+    var inclinationDeg: Double?,
+    @Column(name = "ascending_node_deg")
+    var ascendingNodeDeg: Double?,
+    @Column(name = "periapsis_deg")
+    var periapsisDeg: Double?,
+    @Column(name = "mean_anomaly_deg")
+    var meanAnomalyDeg: Double?,
+    @Column(name = "period_days")
+    var periodDays: Double?,
+    @Column(name = "parent_object_id")
+    var parentObjectId: UUID?,
 )

@@ -3,6 +3,7 @@ kotlin = "2.4.0"
 spring-boot = "4.1.1"
 testcontainers = "2.0.5"
 grpc = "1.68.1"
+archunit = "1.5.1"
 
 [libraries]
 shared = { module = "com.artemwhite:shared", version = "1.0.0" }
@@ -18,6 +19,8 @@ spring-boot-liquibase = { module = "org.springframework.boot:spring-boot-starter
 postgresql = { module = "org.postgresql:postgresql" }
 # Spring Boot 4.1.x ships JUnit 6; Gradle's bundled launcher is too old, so pin a matching one.
 junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher" }
+# ArchUnit architecture tests; junit6 variant matches the JUnit 6 runtime of Spring Boot 4.1.x.
+archunit-junit6 = { module = "com.tngtech.archunit:archunit-junit6", version.ref = "archunit" }
 # Testcontainers 2.x renamed its modules (testcontainers-postgresql / testcontainers-jdbc).
 testcontainers-postgresql = { module = "org.testcontainers:testcontainers-postgresql", version.ref = "testcontainers" }
 testcontainers-jdbc = { module = "org.testcontainers:testcontainers-jdbc", version.ref = "testcontainers" }

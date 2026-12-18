@@ -1,0 +1,55 @@
+databaseChangeLog:
+  - changeSet:
+      id: 0002-seed-space-objects
+      author: artemwhite
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: true
+            stripComments: false
+            sql: |
+              -- МКС — орбитальная станция, а не рядовой спутник.
+              UPDATE space_objects
+                 SET subcategory = 'STATION'
+               WHERE category = 'SATELLITE'
+                 AND (upper(name) LIKE '%ISS%'
+                      OR name LIKE '%МКС%'
+                      OR upper(name) LIKE '%ZARYA%'
+                      OR upper(name) LIKE '%INTERNATIONAL SPACE%');
+
+              -- Солнце (STAR).
+              INSERT INTO space_objects (id, name, category, subcategory, description, source_id, source_type, status, created_at, updated_at)
+              VALUES (gen_random_uuid(), 'Солнце', 'STAR', NULL, 'Солнце — звезда, центральное тело Солнечной системы.', 'HORIZONS:10', 'NASA_HORIZONS', 'ACTIVE', now(), now());
+
+              -- Планеты (PLANET), орбитальные данные JPL Horizons.
+              INSERT INTO space_objects (id, name, category, subcategory, description, source_id, source_type, status, created_at, updated_at) VALUES
+                (gen_random_uuid(), 'Меркурий', 'PLANET', NULL, 'Меркурий — ближайшая к Солнцу планета.', 'HORIZONS:199', 'NASA_HORIZONS', 'ACTIVE', now(), now()),
+                (gen_random_uuid(), 'Венера',   'PLANET', NULL, 'Венера — вторая планета от Солнца.', 'HORIZONS:299', 'NASA_HORIZONS', 'ACTIVE', now(), now()),
+                (gen_random_uuid(), 'Земля',    'PLANET', NULL, 'Земля — третья планета от Солнца, дом человечества.', 'HORIZONS:399', 'NASA_HORIZONS', 'ACTIVE', now(), now()),
+                (gen_random_uuid(), 'Марс',     'PLANET', NULL, 'Марс — четвёртая планета, «красная планета».', 'HORIZONS:499', 'NASA_HORIZONS', 'ACTIVE', now(), now()),
+                (gen_random_uuid(), 'Юпитер',   'PLANET', NULL, 'Юпитер — крупнейшая планета Солнечной системы.', 'HORIZONS:599', 'NASA_HORIZONS', 'ACTIVE', now(), now()),
+                (gen_random_uuid(), 'Сатурн',   'PLANET', NULL, 'Сатурн — планета-гигант с системой колец.', 'HORIZONS:699', 'NASA_HORIZONS', 'ACTIVE', now(), now()),
+                (gen_random_uuid(), 'Уран',     'PLANET', NULL, 'Уран — ледяной гигант с наклонённой осью вращения.', 'HORIZONS:799', 'NASA_HORIZONS', 'ACTIVE', now(), now()),
+                (gen_random_uuid(), 'Нептун',   'PLANET', NULL, 'Нептун — самая дальняя планета Солнечной системы.', 'HORIZONS:899', 'NASA_HORIZONS', 'ACTIVE', now(), now());
+
+              -- Звёзды (STAR).
+              INSERT INTO space_objects (id, name, category, subcategory, description, source_id, source_type, status, created_at, updated_at) VALUES
+                (gen_random_uuid(), 'Сириус',           'STAR', NULL, 'Сириус — ярчайшая звезда ночного неба.', 'SIMBAD:Sirius', 'SIMBAD', 'ACTIVE', now(), now()),
+                (gen_random_uuid(), 'Проксима Центавра', 'STAR', NULL, 'Проксима Центавра — ближайшая к Солнцу звезда.', 'SIMBAD:Proxima Centauri', 'SIMBAD', 'ACTIVE', now(), now()),
+                (gen_random_uuid(), 'Бетельгейзе',      'STAR', NULL, 'Бетельгейзе — красный сверхгигант в созвездии Ориона.', 'SIMBAD:Betelgeuse', 'SIMBAD', 'ACTIVE', now(), now()),
+                (gen_random_uuid(), 'Полярная звезда',  'STAR', NULL, 'Полярная звезда — ориентир северного неба.', 'SIMBAD:Polaris', 'SIMBAD', 'ACTIVE', now(), now()),
+                (gen_random_uuid(), 'Вега',             'STAR', NULL, 'Вега — яркая звезда в созвездии Лиры.', 'SIMBAD:Vega', 'SIMBAD', 'ACTIVE', now(), now());
+
+              -- Туманности (NEBULA).
+              INSERT INTO space_objects (id, name, category, subcategory, description, source_id, source_type, status, created_at, updated_at) VALUES
+                (gen_random_uuid(), 'Туманность Ориона',  'NEBULA', NULL, 'Туманность Ориона (M42) — область активного звездообразования.', 'SIMBAD:M42', 'SIMBAD', 'ACTIVE', now(), now()),
+                (gen_random_uuid(), 'Крабовидная туманность', 'NEBULA', NULL, 'Крабовидная туманность (M1) — остаток сверхновой 1054 года.', 'SIMBAD:M1', 'SIMBAD', 'ACTIVE', now(), now()),
+                (gen_random_uuid(), 'Кольцевая туманность', 'NEBULA', NULL, 'Кольцевая туманность (M57) — планетарная туманность в Лире.', 'SIMBAD:M57', 'SIMBAD', 'ACTIVE', now(), now()),
+                (gen_random_uuid(), 'Туманность Улитка', 'NEBULA', NULL, 'Туманность Улитка — ближайшая к Земле планетарная туманность.', 'SIMBAD:NGC 7293', 'SIMBAD', 'ACTIVE', now(), now());
+
+              -- Галактики (GALAXY).
+              INSERT INTO space_objects (id, name, category, subcategory, description, source_id, source_type, status, created_at, updated_at) VALUES
+                (gen_random_uuid(), 'Галактика Андромеды', 'GALAXY', NULL, 'Галактика Андромеды (M31) — ближайшая крупная спиральная галактика.', 'SIMBAD:M31', 'SIMBAD', 'ACTIVE', now(), now()),
+                (gen_random_uuid(), 'Млечный Путь',        'GALAXY', NULL, 'Млечный Путь — наша родная галактика.', 'SIMBAD:Milky Way', 'SIMBAD', 'ACTIVE', now(), now()),
+                (gen_random_uuid(), 'Галактика Водоворот', 'GALAXY', NULL, 'Галактика Водоворот (M51) — спиральная галактика с компаньоном.', 'SIMBAD:M51', 'SIMBAD', 'ACTIVE', now(), now()),
+                (gen_random_uuid(), 'Галактика Сомбреро',  'GALAXY', NULL, 'Галактика Сомбреро (M104) — спиральная галактика в Деве.', 'SIMBAD:M104', 'SIMBAD', 'ACTIVE', now(), now());

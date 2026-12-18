@@ -41,3 +41,10 @@ bin/
 
 ### Mac OS ###
 .DS_Store
+# Android local SDK path (machine-specific)
+local.properties
+
+### Secrets ###
+.env
+.env.*
+!.env.example

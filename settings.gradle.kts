@@ -11,8 +11,7 @@ plugins {
 
 rootProject.name = "stellar-terminal"
 
-// Остаётся в монорепо
-include(":client")
+// Клиент — standalone KMP-проект в client/ (собственный settings.gradle.kts).
 
 // Сервисы и shared живут в отдельных репозиториях.
 // Для локальной разработки разработчик клонирует их в server/ и shared/,

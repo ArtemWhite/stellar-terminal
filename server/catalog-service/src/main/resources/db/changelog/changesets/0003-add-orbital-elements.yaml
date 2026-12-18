@@ -1,0 +1,23 @@
+databaseChangeLog:
+  - changeSet:
+      id: 0003-add-orbital-elements
+      author: artemwhite
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: true
+            stripComments: false
+            sql: |
+              -- Орбитальные элементы тела (a — а.е., углы — градусы, период — сутки).
+              -- Для спутников планет элементы планетоцентрические; parent_object_id
+              -- указывает родительскую планету (логическая ссылка без FK: таблица
+              -- секционирована по id, self-FK на секционированной таблице запрещён).
+              ALTER TABLE space_objects
+                ADD COLUMN semi_major_axis_au double precision,
+                ADD COLUMN eccentricity double precision,
+                ADD COLUMN inclination_deg double precision,
+                ADD COLUMN ascending_node_deg double precision,
+                ADD COLUMN periapsis_deg double precision,
+                ADD COLUMN mean_anomaly_deg double precision,
+                ADD COLUMN period_days double precision,
+                ADD COLUMN parent_object_id uuid;

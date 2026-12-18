@@ -1,3 +1,7 @@
 databaseChangeLog:
   - include:
       file: db/changelog/changesets/0001-create-space-objects.yaml
+  - include:
+      file: db/changelog/changesets/0002-seed-space-objects.yaml
+  - include:
+      file: db/changelog/changesets/0003-add-orbital-elements.yaml

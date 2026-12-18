@@ -8,6 +8,7 @@ import com.artemwhite.catalog.domain.models.PageResult
 import com.artemwhite.catalog.domain.models.SearchFilter
 import com.artemwhite.catalog.domain.models.SpaceObject
 import com.artemwhite.catalog.domain.ports.outbound.SpaceObjectRepository
+import com.artemwhite.shared.model.enums.SourceType
 import org.springframework.data.domain.PageRequest
 import org.springframework.stereotype.Component
 import java.util.UUID
@@ -19,6 +20,9 @@ class SpaceObjectRepositoryAdapter(
     override fun findById(id: UUID): SpaceObject? = jpaRepository.findById(id).map { it.toDomain() }.orElse(null)
 
     override fun existsById(id: UUID): Boolean = jpaRepository.existsById(id)
+
+    override fun findBySource(sourceType: SourceType, sourceId: String): SpaceObject? =
+        jpaRepository.findBySourceTypeAndSourceId(sourceType, sourceId)?.toDomain()
 
     override fun search(filter: SearchFilter): PageResult<SpaceObject> {
         val page =

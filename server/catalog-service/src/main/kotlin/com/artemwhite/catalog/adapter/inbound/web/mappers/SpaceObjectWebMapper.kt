@@ -28,6 +28,8 @@ fun SpaceObject.toResponse(): SpaceObjectResponse =
         status = status,
         createdAt = createdAt,
         updatedAt = updatedAt,
+        orbitalElements = orbitalElements,
+        parentObjectId = parentObjectId,
     )
 
 fun PageResult<SpaceObject>.toResponse(): PageResult<SpaceObjectResponse> =

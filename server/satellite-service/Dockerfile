@@ -23,5 +23,5 @@ RUN ./gradlew bootJar --no-daemon
 FROM eclipse-temurin:17-jre-alpine
 WORKDIR /opt/app
 COPY --from=build /build/server/satellite-service/build/libs/*.jar app.jar
-EXPOSE 8082
+EXPOSE 8085
 ENTRYPOINT ["java", "-jar", "/opt/app/app.jar"]

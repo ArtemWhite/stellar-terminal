@@ -21,3 +21,24 @@ server:
 grpc:
   server:
     port: ${GRPC_SERVER_PORT:9090}
+
+nasa:
+  api-key: ${NASA_API_KEY:}
+  sync:
+    interval-ms: 86400000
+    initial-delay-ms: 60000
+  horizons:
+    url: https://ssd.jpl.nasa.gov/api/horizons.api
+    timeout-ms: 8000
+  neows:
+    url: https://api.nasa.gov/neo/rest/v1/neo/browse
+    max-pages: 20
+    timeout-ms: 10000
+  exoplanet:
+    url: https://exoplanetarchive.ipac.caltech.edu/TAP/sync
+    limit: 500
+    timeout-ms: 10000
+  sbdb:
+    url: https://ssd-api.jpl.nasa.gov/sbdb_query.api
+    limit: 1000
+    timeout-ms: 10000

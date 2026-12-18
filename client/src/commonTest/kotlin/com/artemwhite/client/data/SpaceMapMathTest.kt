@@ -1,0 +1,308 @@
+package com.artemwhite.client.data
+
+import com.artemwhite.client.data.model.ObjectCategory
+import com.artemwhite.client.data.model.ObjectStatus
+import com.artemwhite.client.data.model.OrbitalElements as ModelOrbitalElements
+import com.artemwhite.client.data.model.SourceType
+import com.artemwhite.client.data.model.SpaceObject
+import kotlin.math.PI
+import kotlin.math.sqrt
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class SpaceMapMathTest {
+
+    private fun obj(
+        id: String,
+        name: String,
+        category: ObjectCategory,
+        sourceId: String,
+        orbitalElements: ModelOrbitalElements? = null,
+        parentObjectId: String? = null,
+    ) = SpaceObject(
+        id = id,
+        name = name,
+        category = category,
+        subcategory = null,
+        description = "d",
+        sourceId = sourceId,
+        sourceType = SourceType.SIMBAD,
+        status = ObjectStatus.ACTIVE,
+        createdAt = "c",
+        updatedAt = "u",
+        orbitalElements = orbitalElements,
+        parentObjectId = parentObjectId,
+    )
+
+    @Test
+    fun solarBodyForMatchesBySourceId() {
+        val earth = obj("e", "Земля", ObjectCategory.PLANET, "HORIZONS:399")
+        assertEquals("Земля", solarBodyFor(earth)?.name)
+    }
+
+    @Test
+    fun solarBodyForMatchesByName() {
+        val mars = obj("m", "Марс", ObjectCategory.PLANET, "CUSTOM:123")
+        assertEquals("HORIZONS:499", solarBodyFor(mars)?.sourceId)
+    }
+
+    @Test
+    fun solarBodyForReturnsNullForUnknown() {
+        assertNull(solarBodyFor(obj("x", "Нечто", ObjectCategory.STAR, "SIMBAD:X")))
+    }
+
+    @Test
+    fun circularOrbitStartsAtSemiMajorAxis() {
+        val orbit = OrbitalElements(1.0, 100.0, 0.0, 0.0, 0.0, 0.0)
+        val (x, y, z) = heliocentricPosition(0.0, orbit)
+        assertEquals(1.0, x, 1e-6)
+        assertEquals(0.0, y, 1e-6)
+        assertEquals(0.0, z, 1e-6)
+    }
+
+    @Test
+    fun circularOrbitReversesAfterHalfPeriod() {
+        val orbit = OrbitalElements(1.0, 100.0, 0.0, 0.0, 0.0, 0.0)
+        val (x, _, _) = heliocentricPosition(50.0, orbit)
+        assertEquals(-1.0, x, 1e-6)
+    }
+
+    @Test
+    fun sunWithoutPeriodSitsAtOrigin() {
+        val orbit = OrbitalElements(0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
+        assertEquals(Triple(0.0, 0.0, 0.0), heliocentricPosition(100.0, orbit))
+    }
+
+    @Test
+    fun radialScaleIsMonotonicAndBounded() {
+        val mercury = radialScale(0.387)
+        val earth = radialScale(1.0)
+        val neptune = radialScale(30.07)
+        assertTrue(mercury < earth && earth < neptune)
+        assertTrue(neptune <= 0.89)
+    }
+
+    @Test
+    fun deterministicUnitVectorIsUnitLengthAndStable() {
+        val (x, y, z) = deterministicUnitVector("Вега")
+        val len = sqrt(x * x + y * y + z * z)
+        assertEquals(1.0, len, 1e-6)
+        assertEquals(deterministicUnitVector("Вега"), Triple(x, y, z))
+    }
+
+    @Test
+    fun projectAppliesYawRotation() {
+        val camera = Camera(yaw = PI / 2, pitch = 0.0, zoom = 1.0, center = Vec3(0.0, 0.0, 0.0))
+        val p = project(Vec3(1.0, 0.0, 0.0), camera)
+        assertEquals(0.0, p.x, 1e-6)
+        assertEquals(1.0, p.y, 1e-6)
+    }
+
+    @Test
+    fun projectCentersOnCamera() {
+        val camera = Camera(yaw = 0.0, pitch = 0.0, zoom = 1.0, center = Vec3(0.5, 0.5, 0.0))
+        val p = project(Vec3(0.5, 0.5, 0.0), camera)
+        assertEquals(0.0, p.x, 1e-6)
+        assertEquals(0.0, p.y, 1e-6)
+    }
+
+    @Test
+    fun levelForZoomMapsSolarGalaxyUniverse() {
+        assertEquals(0.0, levelForZoom(1.0), 1e-6)
+        assertEquals(1.0, levelForZoom(0.5), 1e-6)
+        assertEquals(2.0, levelForZoom(1.0 / 3.0), 1e-6)
+        assertEquals(0.0, levelForZoom(4.0), 1e-6)
+    }
+
+    @Test
+    fun toMathRequiresSemiMajorAxisAndPeriod() {
+        val full = ModelOrbitalElements(1.0, 0.05, 1.3, 100.5, 273.5, 261.1, 4332.6).toMath()
+        assertEquals(1.0, full?.semiMajorAxisAu ?: -1.0, 1e-6)
+        assertEquals(4332.6, full?.periodDays ?: -1.0, 1e-6)
+
+        assertNull(ModelOrbitalElements().toMath())
+        assertNull(ModelOrbitalElements(semiMajorAxisAu = 1.0, periodDays = null).toMath())
+        assertNull(ModelOrbitalElements(semiMajorAxisAu = null, periodDays = 365.0).toMath())
+    }
+
+    @Test
+    fun timeWarpSliderRoundTrips() {
+        assertEquals(REAL_TIME_DAYS_PER_SECOND, daysPerSecondFromSlider(0.0), 1e-9)
+        assertEquals(MAX_DAYS_PER_SECOND, daysPerSecondFromSlider(1.0), 1e-9)
+        val mid = daysPerSecondFromSlider(0.5)
+        assertEquals(0.5, sliderFromDaysPerSecond(mid), 1e-9)
+    }
+
+    @Test
+    fun orbitPathWorld3TracesRing() {
+        val orbit = OrbitalElements(1.0, 365.25, 0.0, 0.0, 0.0, 0.0)
+        val pts = orbitPathWorld3(orbit, segments = 72)
+        assertEquals(72, pts.size)
+        val r = radialScale(1.0)
+        for (p in pts) {
+            assertEquals(r, sqrt(p.x * p.x + p.y * p.y), 1e-6)
+        }
+    }
+
+    @Test
+    fun buildMarkersMatchesSolarBodiesAndDeepField() {
+        val sun = obj("s", "Солнце", ObjectCategory.STAR, "HORIZONS:10")
+        val earth = obj("e", "Земля", ObjectCategory.PLANET, "HORIZONS:399")
+        val iss = obj("iss", "МКС", ObjectCategory.SATELLITE, "NORAD:25544")
+        val vega = obj("v", "Вега", ObjectCategory.STAR, "SIMBAD:Vega")
+        val nebula = obj("n", "Туманность", ObjectCategory.NEBULA, "SIMBAD:M42")
+
+        val markers = buildMarkers(listOf(sun, earth, iss, vega, nebula), days = 0.0, camera = Camera())
+
+        assertEquals(MarkerKind.SUN, markers.first { it.objectId == "s" }.kind)
+        assertEquals(MarkerKind.PLANET, markers.first { it.objectId == "e" }.kind)
+        assertEquals(MarkerKind.SATELLITE, markers.first { it.objectId == "iss" }.kind)
+        assertEquals(MarkerKind.STAR, markers.first { it.objectId == "v" }.kind)
+        assertEquals(MarkerKind.NEBULA, markers.first { it.objectId == "n" }.kind)
+
+        // Солнце, совпавшее с эталоном, не дублируется как звезда глубокого поля.
+        assertEquals(1, markers.count { it.objectId == "s" })
+    }
+
+    @Test
+    fun allLayersStayVisibleAcrossZoom() {
+        val solar = obj("e", "Земля", ObjectCategory.PLANET, "HORIZONS:399")
+        val star = obj("v", "Вега", ObjectCategory.STAR, "SIMBAD:Vega")
+        val nebula = obj("n", "Туманность", ObjectCategory.NEBULA, "SIMBAD:M42")
+
+        // LOD отключён: все слои (солнечная система, звёзды, туманности) видны на любом масштабе.
+        val atSolar = buildMarkers(listOf(solar, star, nebula), 0.0, Camera(zoom = 1.0))
+        assertEquals(1.0, atSolar.first { it.objectId == "e" }.alpha, 1e-6)
+        assertEquals(1.0, atSolar.first { it.objectId == "v" }.alpha, 1e-6)
+        assertEquals(1.0, atSolar.first { it.objectId == "n" }.alpha, 1e-6)
+
+        val atGalaxy = buildMarkers(listOf(solar, star, nebula), 0.0, Camera(zoom = 0.5))
+        assertEquals(1.0, atGalaxy.first { it.objectId == "e" }.alpha, 1e-6)
+        assertEquals(1.0, atGalaxy.first { it.objectId == "v" }.alpha, 1e-6)
+
+        val atUniverse = buildMarkers(listOf(nebula), 0.0, Camera(zoom = 1.0 / 3.0))
+        assertEquals(1.0, atUniverse.first { it.objectId == "n" }.alpha, 1e-6)
+    }
+
+    @Test
+    fun focusObjectStaysVisibleAcrossZoom() {
+        val star = obj("v", "Вега", ObjectCategory.STAR, "SIMBAD:Vega")
+        val markers = buildMarkers(listOf(star), days = 0.0, camera = Camera(zoom = 1.0), focusObjectId = "v")
+        assertEquals(1.0, markers.first { it.objectId == "v" }.alpha, 1e-6)
+    }
+
+    @Test
+    fun beltWorldPointIsDeterministicAndInsideUnitCircle() {
+        val a = beltWorldPoint("Церера", 10.0)
+        val b = beltWorldPoint("Церера", 10.0)
+
+        assertEquals(a, b)
+        assertTrue(a.x * a.x + a.y * a.y <= 1.0)
+    }
+
+    @Test
+    fun buildMarkersMapsImportedCategoriesToKinds() {
+        val moon = obj("moon", "Луна", ObjectCategory.MOON, "HORIZONS:301")
+        val asteroid = obj("ast", "Церера", ObjectCategory.ASTEROID, "NEOWS:1")
+        val comet = obj("com", "1P/Галлея", ObjectCategory.COMET, "NEOWS:2")
+        val exoplanet = obj("exo", "HD 209458 b", ObjectCategory.EXOPLANET, "EXOPLANET:1")
+
+        val markers = buildMarkers(listOf(moon, asteroid, comet, exoplanet), days = 0.0, camera = Camera())
+
+        assertEquals(MarkerKind.MOON, markers.first { it.objectId == "moon" }.kind)
+        assertEquals(MarkerKind.ASTEROID, markers.first { it.objectId == "ast" }.kind)
+        assertEquals(MarkerKind.COMET, markers.first { it.objectId == "com" }.kind)
+        assertEquals(MarkerKind.EXOPLANET, markers.first { it.objectId == "exo" }.kind)
+    }
+
+    @Test
+    fun buildMarkersUsesOrbitalElementsForAsteroid() {
+        val ast =
+            obj(
+                "a",
+                "Церера",
+                ObjectCategory.ASTEROID,
+                "SBDB:1",
+                orbitalElements =
+                    ModelOrbitalElements(
+                        semiMajorAxisAu = 2.77,
+                        periodDays = 1681.0,
+                        eccentricity = 0.076,
+                        inclinationDeg = 10.6,
+                        nodeDeg = 80.3,
+                        argumentOfPeriapsisDeg = 73.0,
+                        meanAnomalyDeg = 0.0,
+                    ),
+            )
+
+        // Без наклона камеры позиция в момент 0 — (radialScale(a), 0, ...).
+        val marker = buildMarkers(listOf(ast), 0.0, Camera(yaw = 0.0, pitch = 0.0, zoom = 1.0)).first { it.objectId == "a" }
+
+        assertEquals(radialScale(2.77), marker.x, 1e-6)
+        assertEquals(0.0, marker.y, 1e-6)
+    }
+
+    @Test
+    fun focusZoomZoomsInOnSubsystemsAndKeepsSolarScaleForOthers() {
+        val satellite = obj("iss", "МКС", ObjectCategory.SATELLITE, "NORAD:25544")
+        val moon = obj("moon", "Луна", ObjectCategory.MOON, "HORIZONS:301")
+        val planet = obj("e", "Земля", ObjectCategory.PLANET, "HORIZONS:399")
+        val star = obj("v", "Вега", ObjectCategory.STAR, "SIMBAD:Vega")
+
+        // Спутники/луны приближаем сильнее, чтобы их тесное кольцо разошлось, а не схлопнулось в центр.
+        assertTrue(focusZoomFor(satellite) > 1.0)
+        assertTrue(focusZoomFor(moon) > 1.0)
+        // Планеты и звёзды — на обычном «солнечном» масштабе.
+        assertEquals(1.0, focusZoomFor(planet), 1e-9)
+        assertEquals(1.0, focusZoomFor(star), 1e-9)
+    }
+
+    @Test
+    fun buildMarkersFiltersMassObjectsByFractionDeterministically() {
+        val asteroids = (0 until 20).map { i -> obj("ast$i", "Астероид $i", ObjectCategory.ASTEROID, "NEOWS:$i") }
+        val sun = obj("s", "Солнце", ObjectCategory.STAR, "HORIZONS:10")
+        val input = asteroids + sun
+
+        // 100% — все массовые тела на месте.
+        assertEquals(20, buildMarkers(input, 0.0, Camera(), objectFractions = mapOf(MarkerKind.ASTEROID to 1.0)).count { it.objectId?.startsWith("ast") == true })
+        // 0% — ни одного массового тела, но Солнце (эталон) остаётся.
+        val none = buildMarkers(input, 0.0, Camera(), objectFractions = mapOf(MarkerKind.ASTEROID to 0.0))
+        assertEquals(0, none.count { it.objectId?.startsWith("ast") == true })
+        assertEquals(1, none.count { it.objectId == "s" })
+
+        // Фокусный объект виден даже при 0% — иначе тап/навигация ломались бы.
+        val focus = buildMarkers(input, 0.0, Camera(), focusObjectId = "ast3", objectFractions = mapOf(MarkerKind.ASTEROID to 0.0))
+        assertEquals(1, focus.count { it.objectId == "ast3" })
+
+        // Доля детерминирована по id: один и тот же набор при повторных вызовах.
+        fun visibleAt(f: Double) =
+            buildMarkers(input, 0.0, Camera(), objectFractions = mapOf(MarkerKind.ASTEROID to f))
+                .filter { it.objectId?.startsWith("ast") == true }
+                .map { it.objectId }.toSet()
+        assertEquals(visibleAt(0.5), visibleAt(0.5))
+        assertTrue(visibleAt(0.5).isNotEmpty() && visibleAt(0.5).size < 20)
+    }
+
+    @Test
+    fun buildMarkersPlacesMoonAroundParentPlanet() {
+        val earth = obj("e", "Земля", ObjectCategory.PLANET, "HORIZONS:399")
+        val moon =
+            obj(
+                "m",
+                "Луна",
+                ObjectCategory.MOON,
+                "HORIZONS:301",
+                parentObjectId = "e",
+                orbitalElements = ModelOrbitalElements(semiMajorAxisAu = 0.00257, periodDays = 27.322, meanAnomalyDeg = 120.0),
+            )
+
+        val markers = buildMarkers(listOf(earth, moon), 0.0, Camera(yaw = 0.0, pitch = 0.0, zoom = 1.0))
+        val e = markers.first { it.objectId == "e" }
+        val m = markers.first { it.objectId == "m" }
+
+        val d = sqrt((m.x - e.x) * (m.x - e.x) + (m.y - e.y) * (m.y - e.y))
+        assertEquals(0.045, d, 1e-6)
+    }
+}

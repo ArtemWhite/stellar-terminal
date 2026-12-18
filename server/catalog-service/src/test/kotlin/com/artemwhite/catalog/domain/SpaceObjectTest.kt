@@ -4,6 +4,7 @@ import com.artemwhite.catalog.domain.exceptions.InvalidCategoryException
 import com.artemwhite.catalog.domain.models.SpaceObject
 import com.artemwhite.catalog.testutil.SpaceObjectFixtures.LATER
 import com.artemwhite.catalog.testutil.SpaceObjectFixtures.NOW
+import com.artemwhite.catalog.testutil.SpaceObjectFixtures.ORBIT
 import com.artemwhite.catalog.testutil.SpaceObjectFixtures.satellite
 import com.artemwhite.shared.model.enums.ObjectCategory
 import com.artemwhite.shared.model.enums.ObjectStatus
@@ -92,5 +93,27 @@ class SpaceObjectTest {
             )
         }
             .isInstanceOf(InvalidCategoryException::class.java)
+    }
+
+    @Test
+    fun `updateOrbitalElements sets elements parent and updatedAt`() {
+        val obj = satellite()
+        val parent = UUID.randomUUID()
+
+        obj.updateOrbitalElements(ORBIT, parent, LATER)
+
+        assertThat(obj.orbitalElements).isEqualTo(ORBIT)
+        assertThat(obj.parentObjectId).isEqualTo(parent)
+        assertThat(obj.updatedAt).isEqualTo(LATER)
+    }
+
+    @Test
+    fun `updateOrbitalElements can clear elements and parent`() {
+        val obj = satellite()
+
+        obj.updateOrbitalElements(null, null, LATER)
+
+        assertThat(obj.orbitalElements).isNull()
+        assertThat(obj.parentObjectId).isNull()
     }
 }

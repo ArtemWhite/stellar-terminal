@@ -19,6 +19,8 @@ class SpaceObject(
     status: ObjectStatus,
     val createdAt: Instant,
     updatedAt: Instant,
+    orbitalElements: OrbitalElements? = null,
+    parentObjectId: UUID? = null,
 ) {
     var category: ObjectCategory = category
         private set
@@ -30,6 +32,12 @@ class SpaceObject(
         private set
 
     var updatedAt: Instant = updatedAt
+        private set
+
+    var orbitalElements: OrbitalElements? = orbitalElements
+        private set
+
+    var parentObjectId: UUID? = parentObjectId
         private set
 
     init {
@@ -55,6 +63,16 @@ class SpaceObject(
         updatedAt = now
     }
 
+    fun updateOrbitalElements(
+        elements: OrbitalElements?,
+        parent: UUID?,
+        now: Instant,
+    ) {
+        orbitalElements = elements
+        parentObjectId = parent
+        updatedAt = now
+    }
+
     companion object {
         fun create(
             id: UUID,
@@ -65,6 +83,8 @@ class SpaceObject(
             sourceId: String,
             sourceType: SourceType,
             now: Instant,
+            orbitalElements: OrbitalElements? = null,
+            parentObjectId: UUID? = null,
         ): SpaceObject =
             SpaceObject(
                 id = id,
@@ -77,6 +97,8 @@ class SpaceObject(
                 status = ObjectStatus.ACTIVE,
                 createdAt = now,
                 updatedAt = now,
+                orbitalElements = orbitalElements,
+                parentObjectId = parentObjectId,
             )
     }
 }

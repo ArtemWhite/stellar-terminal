@@ -4,6 +4,8 @@ import com.artemwhite.catalog.adapter.inbound.web.dto.CreateObjectRequest
 import com.artemwhite.catalog.adapter.inbound.web.mappers.toCommand
 import com.artemwhite.catalog.adapter.inbound.web.mappers.toResponse
 import com.artemwhite.catalog.domain.models.PageResult
+import com.artemwhite.catalog.testutil.SpaceObjectFixtures.ORBIT
+import com.artemwhite.catalog.testutil.SpaceObjectFixtures.planet
 import com.artemwhite.catalog.testutil.SpaceObjectFixtures.satellite
 import com.artemwhite.shared.model.enums.ObjectCategory
 import com.artemwhite.shared.model.enums.ObjectStatus
@@ -50,5 +52,16 @@ class SpaceObjectWebMapperTest {
 
         assertThat(result.total).isEqualTo(1)
         assertThat(result.items).singleElement().extracting { it.id }.isEqualTo(obj.id)
+    }
+
+    @Test
+    fun `maps orbital elements and parent to a response`() {
+        val parent = java.util.UUID.randomUUID()
+        val obj = planet(parentObjectId = parent)
+
+        val response = obj.toResponse()
+
+        assertThat(response.orbitalElements).isEqualTo(ORBIT)
+        assertThat(response.parentObjectId).isEqualTo(parent)
     }
 }

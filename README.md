@@ -57,7 +57,7 @@
 общая библиотека контрактов:
 
 * **catalog-service** (`:8080`) — «что это за объект»: реестр, категории, статусы.
-* **satellite-service** (`:8082`) — «где он сейчас»: TLE, орбиты, пролёты, события схода.
+* **satellite-service** (`:8085`) — «где он сейчас»: TLE, орбиты, пролёты, события схода.
 * **user-service** (`:8083`) — «кто и что сохранил»: пользователи, избранное, уведомления.
 * **shared** (`com.artemwhite:shared`) — общие типы: enum'ы, `ObjectRef`, события, `ProblemDetail`.
 
@@ -98,9 +98,11 @@ GitHub-токен не нужен:
 docker compose up --build
 ```
 
-Сервисы поднимутся на `http://localhost:8080` (catalog), `:8082` (satellite),
-`:8083` (user); PostgreSQL — на `:5432` (базы `catalog`, `satellite`, `user`
-создаются автоматически), Kafka — на `:9092`. База `catalog` создаётся
+Сервисы поднимутся на `http://localhost:8081` (catalog; host-порт 8081 →
+контейнер 8080, потому что 8080 на хосте часто занят), `:8085` (satellite),
+`:8083` (user); PostgreSQL — на `:5434` (host-порт → контейнер 5432; базы
+`catalog`, `satellite`, `user` создаются автоматически), Kafka — на `:9092`.
+База `catalog` создаётся
 entrypoint'ом, остальные две — скриптом `docker/postgres/init/01-create-databases.sql`.
 
 Каждый сервис также имеет собственный `docker-compose.yml` в своей папке
@@ -113,7 +115,7 @@ entrypoint'ом, остальные две — скриптом `docker/postgres
 
 ```bash
 cd server/catalog-service    && ./gradlew bootRun   # :8080
-cd server/satellite-service  && ./gradlew bootRun   # :8082
+cd server/satellite-service  && ./gradlew bootRun   # :8085
 cd server/user-service       && ./gradlew bootRun   # :8083
 ```
 
@@ -125,7 +127,7 @@ cd server/user-service       && ./gradlew bootRun   # :8083
 | Переменная | Назначение | По умолчанию |
 |---|---|---|
 | `DB_URL` / `DB_USERNAME` / `DB_PASSWORD` | подключение к PostgreSQL | `jdbc:postgresql://localhost:5432/<db>`, `postgres`, `postgres` |
-| `SERVER_PORT` | порт сервиса | 8080 / 8082 / 8083 |
+| `SERVER_PORT` | порт сервиса | 8080 / 8085 / 8083 |
 | `CATALOG_GRPC_HOST` / `CATALOG_GRPC_PORT` | адрес catalog-service по gRPC (для satellite/user) | `localhost` / `9090` |
 | `KAFKA_BOOTSTRAP_SERVERS` | брокер Kafka (satellite — producer, user — consumer) | `localhost:9092` |
 | `EVENT_TOPIC` | топик событий схода с орбиты | `satellite-events` |
@@ -150,3 +152,11 @@ cd server/<service>
 через реальные адаптеры `CatalogGrpcClient` и `KafkaEventPublisher`, включая
 success- и error-ветки (`NOT_FOUND`). Он запускается командой `./gradlew test` и не
 требует Docker.
+
+## Клиент (лабораторная работа №4)
+
+Кроссплатформенный клиент (Kotlin Multiplatform + Compose Multiplatform) для
+**Android** и **Desktop** находится в папке `client/`. Инструкции по сборке,
+запуску на обеих платформах, подключению к backend и получению тестового
+аккаунта — в [client/README.md](client/README.md). Пользовательские сценарии —
+в [USE_CASES.md](USE_CASES.md), скриншоты экранов — в [screens/](screens/).

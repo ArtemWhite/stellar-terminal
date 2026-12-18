@@ -57,6 +57,7 @@ dependencies {
     runtimeOnly(libs.postgresql)
     testImplementation(libs.spring.boot.test)
     testImplementation(libs.junit.platform.launcher)
+    testImplementation(libs.archunit.junit6)
     // Testcontainers is only needed by the DB-backed integration tests, not the unit tests.
     "integrationTestImplementation"(libs.testcontainers.postgresql)
     "integrationTestImplementation"(libs.testcontainers.jdbc)
