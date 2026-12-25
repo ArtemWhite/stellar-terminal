@@ -11,12 +11,3 @@ expect fun createHttpEngine(): HttpClientEngine
 /** Ключ NASA API (api.nasa.gov). На Desktop читается из gitignored `local.properties`; на Android — null. */
 expect fun nasaApiKey(): String?
 
-/**
- * Хранилище opaque-токена авторизации. Реализации платформенные:
- * SharedPreferences на Android, файл в user.home на Desktop.
- */
-interface TokenStorage {
-    fun save(token: String)
-    fun load(): String?
-    fun clear()
-}

@@ -12,7 +12,7 @@ object SpaceObjectSpecifications {
             Specification { _, _, cb -> cb.conjunction() }
         filter.category?.let { spec = spec.and(categoryEq(it)) }
         filter.status?.let { spec = spec.and(statusEq(it)) }
-        filter.query?.takeIf { it.isNotBlank() }?.let { spec = spec.and(nameContains(it)) }
+        filter.query?.takeIf { it.isNotBlank() }?.let { spec = spec.and(textContains(it)) }
         return spec
     }
 
@@ -22,12 +22,12 @@ object SpaceObjectSpecifications {
     private fun statusEq(status: ObjectStatus): Specification<SpaceObjectEntity> =
         Specification { root, _, cb -> cb.equal(root.get<ObjectStatus>("status"), status) }
 
-    private fun nameContains(query: String): Specification<SpaceObjectEntity> =
+    private fun textContains(query: String): Specification<SpaceObjectEntity> =
         Specification { root, _, cb ->
-            cb.like(
-                cb.lower(root.get<String>("name")),
-                "%${escapeLike(query).lowercase()}%",
-                '\\',
+            val pattern = "%${escapeLike(query).lowercase()}%"
+            cb.or(
+                cb.like(cb.lower(root.get<String>("name")), pattern, '\\'),
+                cb.like(cb.lower(root.get<String>("description")), pattern, '\\'),
             )
         }
 }

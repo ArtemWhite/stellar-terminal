@@ -3,6 +3,8 @@ package com.artemwhite.client.platform
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.engine.cio.CIO
 import java.io.File
+import com.artemwhite.client.core.application.port.SettingsStorage
+import com.artemwhite.client.core.application.port.TokenStorage
 
 actual val serverHost: String = "localhost"
 
@@ -14,6 +16,22 @@ class FileTokenStorage : TokenStorage {
 
     override fun save(token: String) {
         file.writeText(token)
+    }
+
+    override fun load(): String? =
+        if (file.exists()) file.readText().trim().takeIf { it.isNotEmpty() } else null
+
+    override fun clear() {
+        if (file.exists()) file.delete()
+    }
+}
+
+/** Хранит персональные настройки отображения (JSON) в файле `~/.orbitwatch_map_settings`. */
+class FileSettingsStorage : SettingsStorage {
+    private val file = File(System.getProperty("user.home"), ".orbitwatch_map_settings")
+
+    override fun save(json: String) {
+        file.writeText(json)
     }
 
     override fun load(): String? =

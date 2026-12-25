@@ -2,12 +2,15 @@ package com.artemwhite.user.testutil
 
 import com.artemwhite.shared.model.ObjectRef
 import com.artemwhite.shared.model.enums.ObjectCategory
+import com.artemwhite.shared.model.enums.ObjectStatus
 import com.artemwhite.user.domain.models.Collection
+import com.artemwhite.user.domain.models.DisplaySettings
 import com.artemwhite.user.domain.models.Email
 import com.artemwhite.user.domain.models.Favorite
 import com.artemwhite.user.domain.models.Notification
 import com.artemwhite.user.domain.models.PasswordHash
 import com.artemwhite.user.domain.models.Role
+import com.artemwhite.user.domain.models.TrajectoryType
 import com.artemwhite.user.domain.models.User
 import com.artemwhite.user.domain.models.VisualizationPreset
 import java.time.Instant
@@ -70,4 +73,25 @@ object UserFixtures {
         name: String = "ISS",
         category: ObjectCategory = ObjectCategory.SATELLITE,
     ): ObjectRef = ObjectRef(objectId = objectId, name = name, category = category)
+
+    fun displaySettings(
+        id: UUID = UUID.randomUUID(),
+        userId: UUID,
+        trajectoryTypes: Set<TrajectoryType> = DisplaySettings.DEFAULT_TRAJECTORY_TYPES,
+        trajectoryCount: Int = DisplaySettings.DEFAULT_TRAJECTORY_COUNT,
+        objectPercents: Map<TrajectoryType, Int> = DisplaySettings.DEFAULT_OBJECT_PERCENTS,
+        filterCategories: Set<ObjectCategory> = DisplaySettings.DEFAULT_FILTER_CATEGORIES,
+        filterStatus: ObjectStatus? = DisplaySettings.DEFAULT_FILTER_STATUS,
+        now: Instant = NOW,
+    ): DisplaySettings =
+        DisplaySettings.create(
+            id = id,
+            userId = userId,
+            trajectoryTypes = trajectoryTypes,
+            trajectoryCount = trajectoryCount,
+            objectPercents = objectPercents,
+            filterCategories = filterCategories,
+            filterStatus = filterStatus,
+            now = now,
+        )
 }

@@ -1,0 +1,30 @@
+databaseChangeLog:
+  - changeSet:
+      id: 0002-create-display-settings
+      author: artemwhite
+      changes:
+        - createTable:
+            tableName: display_settings
+            columns:
+              - column:
+                  name: id
+                  type: uuid
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: user_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+                    unique: true
+              - column:
+                  name: settings
+                  type: text
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: timestamptz
+                  constraints:
+                    nullable: false

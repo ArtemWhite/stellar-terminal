@@ -143,11 +143,12 @@ class CrossServiceIntegrationTest {
         // user-service side: a consumer on the same topic, same wire contract.
         val consumer = newConsumer()
         try {
-            // The fresh TLE set only covers 25544, so 25545 is missing and must decay.
+            // The fresh TLE set only covers 25544: 25545 is missing and must decay,
+            // while 25544 is auto-registered and updated in the same run.
             val report = useCase(listOf(activeTle(25544))).sync()
 
             assertThat(report.decayed).isEqualTo(1)
-            assertThat(report.updated).isZero()
+            assertThat(report.updated).isEqualTo(1)
             assertThat(report.failed).isZero()
             assertThat(repository.findSatellite(objectId)!!.status).isEqualTo(DomainObjectStatus.DECAYED)
             // catalog-service recorded the decay through the real gRPC channel.

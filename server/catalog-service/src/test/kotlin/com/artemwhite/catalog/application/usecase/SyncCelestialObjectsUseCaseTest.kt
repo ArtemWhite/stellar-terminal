@@ -9,6 +9,7 @@ import com.artemwhite.catalog.testutil.FakeSpaceObjectRepository
 import com.artemwhite.catalog.testutil.SpaceObjectFixtures.NOW
 import com.artemwhite.catalog.testutil.SpaceObjectFixtures.ORBIT
 import com.artemwhite.shared.model.enums.ObjectCategory
+import com.artemwhite.shared.model.enums.SatelliteSubcategory
 import com.artemwhite.shared.model.enums.SourceType
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
@@ -108,6 +109,36 @@ class SyncCelestialObjectsUseCaseTest {
         assertThat(report.skipped).isZero()
         assertThat(report.failedSources).isEqualTo(1)
         assertThat(repository.findBySource(SourceType.NASA_HORIZONS, "HORIZONS:301")).isNotNull
+    }
+
+    @Test
+    fun `creates a satellite with a stable id and its subcategory`() {
+        val sourceId = "25544"
+        val stableId = UUID.fromString("00000000-0000-0000-0000-00000000ffff")
+        val source =
+            CelestialObjectSource {
+                listOf(
+                    CelestialCandidate(
+                        name = "ISS (ZARYA)",
+                        category = ObjectCategory.SATELLITE,
+                        description = "Искусственный спутник Земли.",
+                        sourceId = sourceId,
+                        sourceType = SourceType.CELESTRAK,
+                        subcategory = SatelliteSubcategory.STATION,
+                        id = stableId,
+                        orbitalElements = ORBIT,
+                    ),
+                )
+            }
+
+        val report = useCase(listOf(source)).sync()
+
+        assertThat(report.created).isEqualTo(1)
+        val saved = repository.findBySource(SourceType.CELESTRAK, sourceId)
+        assertThat(saved).isNotNull
+        assertThat(saved!!.id).isEqualTo(stableId)
+        assertThat(saved.subcategory).isEqualTo(SatelliteSubcategory.STATION)
+        assertThat(saved.orbitalElements).isEqualTo(ORBIT)
     }
 
     @Test

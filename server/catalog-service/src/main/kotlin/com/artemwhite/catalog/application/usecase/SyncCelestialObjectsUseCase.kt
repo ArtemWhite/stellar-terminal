@@ -12,10 +12,13 @@ import java.util.UUID
 
 /**
  * Идемпотентный синк небесных объектов из внешних источников (Horizons, NeoWs,
- * Exoplanet Archive, SBDB). Объект с новой парой (sourceType, sourceId) создаётся с
- * орбитальными элементами и ссылкой на родителя; существующий — получает апдейт
- * элементов/родителя (upsert). Сбой одного источника не прерывает остальные — счётчик
- * [CelestialSyncReport.failedSources] фиксирует неудачу без распада.
+ * Exoplanet Archive, SBDB, CelesTrak). Объект с новой парой (sourceType, sourceId)
+ * создаётся с орбитальными элементами, подкатегорией и ссылкой на родителя;
+ * существующий — получает апдейт элементов/родителя (upsert). Если источник задал
+ * стабильный [CelestialCandidate.id], он используется как UUID объекта (спутники
+ * CelesTrak выводят его из NORAD id), иначе синк генерирует случайный id. Сбой одного
+ * источника не прерывает остальные — счётчик [CelestialSyncReport.failedSources]
+ * фиксирует неудачу без распада.
  */
 @Service
 class SyncCelestialObjectsUseCase(
@@ -38,10 +41,10 @@ class SyncCelestialObjectsUseCase(
                     if (existing == null) {
                         repository.save(
                             SpaceObject.create(
-                                id = UUID.randomUUID(),
+                                id = candidate.id ?: UUID.randomUUID(),
                                 name = candidate.name,
                                 category = candidate.category,
-                                subcategory = null,
+                                subcategory = candidate.subcategory,
                                 description = candidate.description,
                                 sourceId = candidate.sourceId,
                                 sourceType = candidate.sourceType,

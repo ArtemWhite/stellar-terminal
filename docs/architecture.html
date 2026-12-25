@@ -1904,7 +1904,7 @@ volumes:
   <section id="client">
     <p class="eyebrow">16 · Client</p>
     <div class="svcbadge"><span class="dot d-client"></span><h2 style="margin:0">client — кроссплатформенный клиент (KMP + Compose Multiplatform)</h2></div>
-    <p>Клиент OrbitWatch на Kotlin Multiplatform: один общий код в <code>commonMain</code> собирается в Android-приложение и настольное Desktop-JVM приложение. UI — Compose Multiplatform, сеть — Ktor client, изображения NASA — Coil 3. Визуальный стиль — «ретро-терминал NERV / Evangelion» (фосфорно-зелёный на почти чёрном).</p>
+    <p>Клиент OrbitWatch на Kotlin Multiplatform: один общий код в <code>commonMain</code> собирается в Android-приложение и настольное Desktop-JVM приложение. UI — Compose Multiplatform, сеть — Ktor client, изображения NASA — Coil 3. Архитектура — <b>гексагональная (ports &amp; adapters)</b> в том же стиле, что и три backend-микросервиса: чистый домен в <code>core</code>, исходящие порты в <code>core/application/port</code>, driven-адаптеры с ACL в <code>adapters/driven</code>, driving-адаптеры (UI) в <code>adapters/driving</code>, composition root в <code>di</code>. Визуальный стиль — «ретро-терминал NERV / Evangelion» (фосфорно-зелёный на почти чёрном).</p>
 
     <h3>Стек и таргеты</h3>
     <div class="tablewrap">
@@ -1920,55 +1920,96 @@ volumes:
           <tr><td>navigation-compose</td><td><code>2.9.0</code></td></tr>
           <tr><td>lifecycle-viewmodel-compose</td><td><code>2.9.1</code></td></tr>
           <tr><td>ktor-client-okhttp (движок Android)</td><td><code>3.1.3</code></td></tr>
+          <tr><td>ArchUnit (архитектурные тесты, desktopTest)</td><td><code>1.3.0</code></td></tr>
           <tr><td>Android Gradle Plugin</td><td><code>8.7.3</code></td></tr>
         </tbody>
       </table>
     </div>
-    <p>Таргеты: <code>androidTarget</code> (compileSdk/targetSdk <code>35</code>, minSdk <code>24</code>, JVM 17) и <code>jvm("desktop")</code> (JVM 17). Оба таргета компилируются в JVM 17. Это <b>самостоятельная Gradle-сборка</b>: <code>client/settings.gradle.kts</code> объявляет <code>rootProject.name = "orbitwatch-client"</code> и не входит в корневой composite build — корневой <code>settings.gradle.kts</code> через <code>includeBuild</code> подключает только сервисы и <code>shared</code>, а про <code>client/</code> говорит «standalone KMP-проект».</p>
-    <div class="note"><b>Без зависимости от shared</b> — клиент не компилируется против <code>com.artemwhite:shared</code>: <code>shared</code> — JVM/Spring-модуль, а клиент — multiplatform. Контракт «зеркалится» локально: в <code>data/model/Models.kt</code> переобъявлены те же enum'ы и DTO как <code>@Serializable</code>-типы, сериализуемые в те же строки, что шлёт backend.</div>
+    <p>Таргеты: <code>androidTarget</code> (compileSdk/targetSdk <code>35</code>, minSdk <code>24</code>, JVM 17) и <code>jvm("desktop")</code> (JVM 17). Это <b>самостоятельная Gradle-сборка</b>: <code>client/settings.gradle.kts</code> объявляет <code>rootProject.name = "orbitwatch-client"</code> и не входит в корневой composite build — корневой <code>settings.gradle.kts</code> через <code>includeBuild</code> подключает только сервисы и <code>shared</code>, а про <code>client/</code> говорит «standalone KMP-проект».</p>
+    <div class="note"><b>Без зависимости от shared</b> — клиент не компилируется против <code>com.artemwhite:shared</code>: <code>shared</code> — JVM/Spring-модуль, а клиент — multiplatform. Контракт «зеркалится» локально: чистые модели домена в <code>core/domain/model/Models.kt</code> (без <code>@Serializable</code>), а проводной (JSON) формат — DTO в <code>adapters/driven/{catalog,satellite,user}</code>, сериализуемые в те же строки, что шлёт backend.</div>
 
-    <h3>Структура пакетов и слои</h3>
+    <h3>Структура пакетов и слои (гексагональная)</h3>
     <figure>
       <div class="diagram"><pre class="mermaid">
 %%{init: {"theme": "dark"}}%%
 flowchart TB
-  subgraph UI["ui/ — экраны и ViewModel"]
-    S["screens (Catalog · Detail · Login · Register · Favorites)"]
+  subgraph DRIVING["adapters/driving/ui — Compose UI + ViewModel"]
+    S["screens (Catalog · Map · Detail · Login · Register · Favorites)"]
     V["ViewModels → StateFlow"]
     C["components · theme · navigation · common"]
   end
-  subgraph DI["di/"]
-    AC["AppContainer"]
+  subgraph DI["di/ — AppContainer (composition root)"]
+    AC["сборка адаптеров · use cases · контроллер настроек"]
   end
-  subgraph DATA["data/"]
-    R["Repositories (catalog · satellite · auth · favorites)"]
-    N["ApiClient · NasaClient · SessionManager · ApiConfig"]
-    M["model/ — DTO + enum"]
+  subgraph DRIVEN["adapters/driven — ACL (DTO + мапперы) + HTTP"]
+    CAT["catalog"]
+    SAT["satellite"]
+    USR["user"]
+    NASA["nasa"]
+    HTTP["http / ApiClient"]
   end
-  subgraph CORE["core/"]
-    ST["UiState · SubmitState · NetworkError"]
+  subgraph APP["core/application — порты + use cases"]
+    PORTS["port/ (Catalog · Satellite · Favorites · Image · Auth · Settings · Token/SettingsStorage)"]
+    UC["AuthenticateUseCase · SessionManager · MapSettingsController"]
+    RST["ApiResult · UiState · SubmitState"]
   end
-  subgraph PL["platform/ — expect/actual"]
-    PF["serverHost · createHttpEngine · TokenStorage"]
+  subgraph DOM["core/domain — чистые модели"]
+    M["model · satellite · settings · spacemap"]
+  end
+  subgraph PL["platform — expect/actual"]
+    PF["serverHost · createHttpEngine · nasaApiKey · TokenStorage/SettingsStorage"]
   end
 
-  UI --> DI
-  DI --> DATA
-  DATA --> CORE
-  DATA --> PL
+  DRIVING --> APP
+  DRIVING --> DOM
+  DI --> DRIVEN
+  DI --> PL
+  DI --> APP
+  CAT --> HTTP
+  SAT --> HTTP
+  USR --> HTTP
+  DRIVEN --> APP
+  DRIVEN --> DOM
+  APP --> DOM
+  PL --> APP
       </pre></div>
-      <figcaption>Направление зависимостей строго вниз: <code>ui</code> → <code>di</code> → <code>data</code> → <code>core</code>. <code>platform</code> — лист: только <code>expect/actual</code>-объявления и их платформенные реализации, сам не зависит ни от одного внутреннего пакета. Циклов нет; <code>core</code> не зависит ни от одного внутреннего пакета, а <code>data</code> опирается на <code>platform</code> (хост <code>serverHost</code> через <code>ApiConfig</code>) и на библиотеки Ktor/kotlinx.</figcaption>
+      <figcaption>Гексагональная раскладка: <code>core.domain</code> — лист графа (не зависит ни от чего внутреннего), <code>core.application</code> — порты и use cases поверх домена. Driven-адаптеры (<code>catalog/satellite/user/nasa</code>) реализуют исходящие порты и импортируют общий транспорт <code>http/ApiClient</code>; driving-адаптеры (UI) зависят только от портов. <code>di</code> — composition root: единственное место, где живёт платформозависимая конфигурация (host, ключ NASA, движок) — адаптеры получают её параметрами конструктора и о <code>platform</code> не знают. Циклов нет — зафиксировано тестом ArchUnit.</figcaption>
     </figure>
     <ul>
-      <li><b><code>core/</code></b> — независящая от сети база: <code>UiState</code>/<code>SubmitState</code> (состояния экрана), <code>NetworkError</code> (RFC 7807 + маппинг ошибок). Ни от одного внутреннего пакета не зависит.</li>
-      <li><b><code>data/</code></b> — сеть и репозитории: <code>ApiClient</code>, <code>NasaClient</code>, <code>SessionManager</code>, <code>ApiConfig</code> (base URL), четыре репозитория и <code>model/</code> (сериализуемые DTO + enum'ы).</li>
-      <li><b><code>di/</code></b> — ручной composition root <code>AppContainer</code>.</li>
-      <li><b><code>platform/</code></b> — <code>expect/actual</code> мост к платформам (Android / Desktop).</li>
-      <li><b><code>ui/</code></b> — Compose: <code>screens</code> (5 экранов), <code>auth</code>/<code>catalog</code>/<code>detail</code>/<code>favorites</code> (ViewModel'и), <code>components</code>, <code>navigation</code>, <code>theme</code>, <code>common</code> (валидация и подписи).</li>
+      <li><b><code>core/domain/</code></b> — чистые модели: <code>model/</code> (<code>SpaceObject</code>, <code>Position</code>, <code>Favorite</code>, <code>User</code>, <code>Page&lt;T&gt;</code>…), <code>settings/MapSettings</code>, <code>satellite/</code> (типы спутников), <code>spacemap/</code> (математика отображения). Ничего не знает о сети, DTO и фреймворках; data-классы больше не <code>@Serializable</code>.</li>
+      <li><b><code>core/application/</code></b> — <code>port/</code> (7 исходящих портов), <code>usecase/AuthenticateUseCase</code>, <code>session/SessionManager</code>, <code>settings/MapSettingsController</code> + <code>SettingsContract</code>, и типы-результаты <code>ApiResult</code>/<code>UiState</code>/<code>SubmitState</code>.</li>
+      <li><b><code>adapters/driven/</code></b> — реализация портов: <code>catalog</code>, <code>satellite</code>, <code>user</code>, <code>nasa</code> и общий <code>http/ApiClient</code>. Внутри каждого — DTO (<code>@Serializable</code>) и мапперы <code>toDomain()</code>/<code>toDto()</code> (anti-corruption layer).</li>
+      <li><b><code>adapters/driving/ui/</code></b> — Compose: <code>screens</code> (5 экранов), <code>auth</code>/<code>catalog</code>/<code>detail</code>/<code>favorites</code>/<code>map</code> (ViewModel'и), <code>components</code>, <code>navigation</code>, <code>theme</code>, <code>common</code> (валидация и подписи).</li>
+      <li><b><code>di/</code></b> — ручной composition root <code>AppContainer</code>, реализует <code>AppDependencies</code>.</li>
+      <li><b><code>platform/</code></b> — <code>expect/actual</code> мост к платформам (Android / Desktop): хост, движок, ключ NASA, хранилища токена и настроек.</li>
     </ul>
 
+    <h3>Исходящие порты и driven-адаптеры</h3>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>Порт (<code>core.application.port</code>)</th><th>Driven-адаптер</th><th>Сервис</th><th>Эндпоинты</th></tr></thead>
+        <tbody>
+          <tr><td><code>CatalogGateway</code></td><td><code>CatalogHttpAdapter</code></td><td>catalog :8081</td><td><code>GET /api/v1/objects</code>, <code>GET /api/v1/objects/{id}</code></td></tr>
+          <tr><td><code>SatelliteGateway</code></td><td><code>SatelliteHttpAdapter</code></td><td>satellite :8085</td><td><code>GET /api/v1/satellites/{id}/position</code>, <code>…/passes</code></td></tr>
+          <tr><td><code>AuthGateway</code></td><td rowspan="3"><code>UserHttpAdapter</code></td><td rowspan="3">user :8083</td><td><code>POST /api/v1/auth/login</code>, <code>POST /api/v1/auth/register</code></td></tr>
+          <tr><td><code>FavoritesGateway</code></td><td><code>GET/POST/DELETE /api/v1/users/{id}/favorites…</code></td></tr>
+          <tr><td><code>SettingsGateway</code></td><td><code>GET/PUT /api/v1/users/{id}/settings</code></td></tr>
+          <tr><td><code>ImageGateway</code></td><td><code>NasaClient</code></td><td>NASA Image API</td><td><code>GET /search?q=…&amp;media_type=image</code></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p><code>TokenStorage</code>/<code>SettingsStorage</code> — ещё два порта для локальной персистенции; их реализации платформенные (SharedPreferences / файл), см. <code>platform</code> ниже.</p>
+
+    <h3>Anti-corruption layer: DTO и мапперы</h3>
+    <p>Проводной формат вынесен из домена в driven-адаптеры. Домен — чистые Kotlin data-классы без <code>@Serializable</code>; каждый driven-пакет объявляет собственные <code>@Serializable</code> DTO и функции <code>toDomain()</code> (JSON → домен) / <code>toDto()</code> (домен → JSON, для тестов). Перечисления сериализуются по имени и остаются общими с backend (<code>ObjectCategory</code>, <code>ObjectStatus</code>, <code>SourceType</code>, <code>Role</code>…).</p>
+    <pre class="code"><span class="c">// adapters/driven/catalog/CatalogDtos.kt (фрагмент)</span>
+<span class="k">@Serializable data class</span> CatalogObjectDto(
+    <span class="k">val</span> id: String, <span class="k">val</span> name: String, <span class="k">val</span> category: ObjectCategory, <span class="k">val</span> status: ObjectStatus, <span class="c">// …</span>
+)
+<span class="k">fun</span> CatalogObjectDto.toDomain(): SpaceObject = SpaceObject(<span class="c">/* … маппинг полей … */</span>)</pre>
+
     <h3>Архитектурный паттерн — MVVM + UDF</h3>
-    <p>Каждый экран — <code>ViewModel</code> + <code>@Composable</code>. Данные текут в одну сторону (Unidirectional Data Flow): ViewModel держит <code>MutableStateFlow</code>, экран читает его через <code>collectAsState()</code>, пользовательские события — обычные вызовы методов. Репозитории ничего не знают про UI и возвращают только <code>ApiResult</code>.</p>
+    <p>Каждый экран — <code>ViewModel</code> + <code>@Composable</code>. Данные текут в одну сторону (Unidirectional Data Flow): ViewModel держит <code>MutableStateFlow</code>, экран читает его через <code>collectAsState()</code>, пользовательские события — обычные вызовы методов. ViewModel'и зависят только от портов и use case'а (через <code>AppDependencies</code>), а не от конкретных адаптеров.</p>
     <figure>
       <div class="diagram"><pre class="mermaid">
 %%{init: {"theme": "dark"}}%%
@@ -1989,48 +2030,51 @@ classDiagram
     Failed(message)
   }
   class CatalogViewModel {
+    +gateway CatalogGateway
     +state StateFlow~CatalogUiState~
     +setCategory() setStatus() setQuery() refresh()
   }
   class ObjectDetailViewModel {
+    +catalogGateway satelliteGateway favoritesGateway imageGateway
+    +session SessionManager
     +objectState positionState passesState nasaState
     +favoriteAction StateFlow~SubmitState~
     +load() addToFavorites()
   }
   class AuthViewModel {
+    +authenticate AuthenticateUseCase
     +submitState StateFlow~SubmitState~
     +login() register()
   }
   class FavoritesViewModel {
+    +favoritesGateway FavoritesGateway
+    +session SessionManager
     +state StateFlow~UiState~List~Favorite~~
     +removeAction StateFlow~SubmitState~
     +refresh() remove()
+  }
+  class MapViewModel {
+    +gateway CatalogGateway
+    +objects StateFlow~UiState~List~SpaceObject~~
+    +refresh()
   }
       </pre></div>
       <figcaption><code>UiState&lt;T&gt;</code> различает загрузку / успех / ошибку / пустой результат — пустой список это <code>Empty</code>, а не <code>Success(пусто)</code>, чтобы UI мог показать отдельную заглушку. <code>SubmitState</code> описывает операцию-запись и защищает от double-submit (<code>Submitting</code> игнорирует повторный вызов).</figcaption>
     </figure>
 
     <h3>Сетевой слой</h3>
-    <p><code>ApiClient</code> — единая точка доступа к REST трёх сервисов. Это тонкий враппер над Ktor <code>HttpClient</code>: <code>ContentNegotiation</code> + <code>kotlinx-json</code> (<code>ignoreUnknownKeys</code>, <code>coerceInputValues</code>, <code>isLenient</code>), таймауты <code>HttpTimeout</code> (request 30с, connect 10с, socket 30с) и <code>expectSuccess = false</code> — любой HTTP-статус превращается в результат, а не в исключение. Каждая операция возвращает sealed-тип <code>ApiResult</code>, а не бросает исключение:</p>
-    <pre class="code"><span class="c">// data/ApiClient.kt</span>
+    <p><code>ApiClient</code> (в <code>adapters/driven/http</code>) — единая точка доступа к REST трёх сервисов. Это тонкий враппер над Ktor <code>HttpClient</code>: <code>ContentNegotiation</code> + <code>kotlinx-json</code> (<code>ignoreUnknownKeys</code>, <code>coerceInputValues</code>, <code>isLenient</code>), таймауты <code>HttpTimeout</code> (request 30с, connect 10с, socket 30с) и <code>expectSuccess = false</code> — любой HTTP-статус превращается в результат, а не в исключение. Каждая операция возвращает sealed-тип <code>ApiResult</code>, а не бросает исключение:</p>
+    <pre class="code"><span class="c">// core/application/ApiResult.kt</span>
 <span class="k">sealed interface</span> ApiResult&lt;out T&gt; {
     <span class="k">data class</span> Success&lt;T&gt;(<span class="k">val</span> data: T) : ApiResult&lt;T&gt;
     <span class="k">data class</span> Failure(<span class="k">val</span> message: String, <span class="k">val</span> statusCode: Int? = <span class="k">null</span>) : ApiResult&lt;Nothing&gt;
 }</pre>
-    <p>Методы-хелперы <code>get</code>/<code>post</code>/<code>delete</code> подставляют <code>Authorization: Bearer</code> (если передан токен) и оборачивают вызов в <code>safeCall</code>, который ловит <code>Throwable</code> (кроме <code>CancellationException</code>) и возвращает <code>Failure(e.toUserMessage())</code>. Неуспешный ответ читается как <code>ProblemDetail</code> и, если в нём нет внятного <code>detail</code>, берётся русское сообщение по коду статуса.</p>
-    <h3>Репозитории и сессия</h3>
-    <div class="tablewrap">
-      <table>
-        <thead><tr><th>Репозиторий</th><th>Сервис</th><th>Методы</th></tr></thead>
-        <tbody>
-          <tr><td><code>CatalogRepository</code></td><td>catalog :8080</td><td><code>search(category, status, query, page, size)</code>, <code>get(id)</code></td></tr>
-          <tr><td><code>SatelliteRepository</code></td><td>satellite :8085</td><td><code>position(objectId)</code>, <code>passes(objectId)</code></td></tr>
-          <tr><td><code>AuthRepository</code></td><td>user :8083</td><td><code>login(email, password)</code>, <code>register(nickname, email, password)</code></td></tr>
-          <tr><td><code>FavoritesRepository</code></td><td>user :8083</td><td><code>list(userId)</code>, <code>add(userId, objectId)</code>, <code>remove(userId, objectId)</code></td></tr>
-        </tbody>
-      </table>
-    </div>
-    <p><code>SessionManager</code> — реактивный снимок сессии: <code>StateFlow&lt;SessionState&gt;</code>, где <code>SessionState(token, user)</code> с вычисляемым <code>isLoggedIn</code>. Токен персистится через <code>TokenStorage</code> (см. <code>platform</code> ниже): <code>onLoggedIn(auth)</code> сохраняет токен, <code>logout()</code> стирает его. При запуске <code>SessionManager</code> читает сохранённый токен — сессия восстанавливается между запусками.</p>
+    <p>Методы-хелперы <code>get</code>/<code>post</code>/<code>put</code>/<code>delete</code> подставляют <code>Authorization: Bearer</code> (если передан токен) и оборачивают вызов в <code>safeCall</code>, который ловит <code>Throwable</code> (кроме <code>CancellationException</code>) и возвращает <code>Failure(e.toUserMessage())</code>. Неуспешный ответ читается как <code>ProblemDetail</code> и, если в нём нет внятного <code>detail</code>, берётся русское сообщение по коду статуса. Маппинг <code>ApiResult → UiState</code> — расширение <code>mapSuccess</code>/<code>toUiState</code> в <code>core/application</code>.</p>
+
+    <h3>Сессия и настройки (application-слой)</h3>
+    <p><code>SessionManager</code> — реактивный снимок сессии: <code>StateFlow&lt;SessionState&gt;</code>, где <code>SessionState(token, user)</code> с вычисляемым <code>isLoggedIn</code>. Токен персистится через порт <code>TokenStorage</code>: <code>onLoggedIn(auth)</code> сохраняет токен, <code>logout()</code> стирает его; при запуске токен восстанавливается. <code>AuthenticateUseCase</code> объединяет вход/регистрацию с установкой сессии: <code>UserHttpAdapter.login()</code> → <code>session.onLoggedIn(auth)</code> → <code>Success(user)</code>.</p>
+    <p><code>MapSettingsController</code> — единый источник правды настроек отображения карты: живёт в composition root (переживает навигацию), при входе тянет удалённый снимок через <code>SettingsGateway</code> и держит его в синхроне (debounce-push), при выходе остаётся на локальном гостевом снимке. Снимок сериализуется как <code>DisplaySettingsPayload</code> (поле <code>satelliteTypes</code> — клиентское, сервером игнорируется).</p>
+
     <h3>Маппинг ошибок (RFC 7807 → русский UI)</h3>
     <div class="tablewrap">
       <table>
@@ -2051,37 +2095,45 @@ classDiagram
       </table>
     </div>
 
-    <h3>Ручной DI — AppContainer</h3>
-    <p>DI-фреймворка нет. <code>AppContainer</code> — composition root: один <code>ApiClient</code> на всё приложение, одна сессия, четыре репозитория и <code>NasaClient</code> (со своим отдельным движком). Создаётся один раз на платформенной точке входа и прокидывается в <code>App(container)</code>.</p>
+    <h3>Ручной DI — AppContainer (composition root)</h3>
+    <p>DI-фреймворка нет. <code>AppContainer</code> — composition root: один <code>ApiClient</code> на всё приложение, одна сессия, driven-адаптеры (получают base URL параметрами), <code>NasaClient</code> (со своим отдельным движком и ключом) и <code>MapSettingsController</code>. Реализует контракт <code>AppDependencies</code>; создаётся один раз на платформенной точке входа и прокидывается в <code>App(container)</code>.</p>
     <pre class="code"><span class="c">// di/AppContainer.kt</span>
-<span class="k">class</span> AppContainer(tokenStorage: TokenStorage) {
+<span class="k">class</span> AppContainer(tokenStorage: TokenStorage, settingsStorage: SettingsStorage) : AppDependencies {
+    <span class="k">private val</span> host = serverHost
     <span class="k">private val</span> apiClient = ApiClient(createHttpEngine())
 
-    <span class="k">val</span> session: SessionManager = SessionManager(tokenStorage)
+    <span class="k">override val</span> session: SessionManager = SessionManager(tokenStorage)
+    <span class="k">private val</span> userAdapter = UserHttpAdapter(apiClient, session, <span class="s">"http://$host:8083"</span>)
 
-    <span class="k">val</span> catalogRepository   = CatalogRepository(apiClient)
-    <span class="k">val</span> satelliteRepository = SatelliteRepository(apiClient)
-    <span class="k">val</span> authRepository      = AuthRepository(apiClient, session)
-    <span class="k">val</span> favoritesRepository = FavoritesRepository(apiClient, session)
-    <span class="k">val</span> nasaClient          = NasaClient(createHttpEngine())
+    <span class="k">override val</span> catalogGateway   = CatalogHttpAdapter(apiClient, <span class="s">"http://$host:8081"</span>)
+    <span class="k">override val</span> satelliteGateway = SatelliteHttpAdapter(apiClient, <span class="s">"http://$host:8085"</span>)
+    <span class="k">override val</span> favoritesGateway = userAdapter
+    <span class="k">override val</span> imageGateway     = NasaClient(createHttpEngine(), nasaApiKey())
+    <span class="k">override val</span> authenticate     = AuthenticateUseCase(userAdapter, session)
+
+    <span class="k">override val</span> settingsController =
+        MapSettingsController(session, settingsStorage, userAdapter, appScope)
 }</pre>
+    <div class="note"><b>Платформозависимая конфигурация — только здесь.</b> Хост <code>serverHost</code>, ключ <code>nasaApiKey()</code> и движок <code>createHttpEngine()</code> читаются в composition root и передаются адаптерам параметрами. Driven-адаптеры не импортируют <code>platform</code> — это зафиксировано правилом ArchUnit.</div>
 
     <h3>platform: expect/actual</h3>
-    <p>Три <code>expect</code>-объявления закрывают платформенные различия; реализации лежат в <code>androidMain</code> и <code>desktopMain</code>.</p>
+    <p>Четыре <code>expect</code>-объявления закрывают платформенные различия; реализации лежат в <code>androidMain</code> и <code>desktopMain</code>.</p>
     <div class="tablewrap">
       <table>
         <thead><tr><th>expect (commonMain)</th><th>Android</th><th>Desktop</th></tr></thead>
         <tbody>
           <tr><td><code>serverHost</code></td><td><code>"10.0.2.2"</code> (эмулятор → хост-машина)</td><td><code>"localhost"</code></td></tr>
           <tr><td><code>createHttpEngine()</code></td><td><code>OkHttp.create()</code></td><td><code>CIO.create()</code></td></tr>
+          <tr><td><code>nasaApiKey()</code></td><td><code>null</code> (ключ не подключается)</td><td>env <code>NASA_API_KEY</code> → sys-prop <code>nasa.api.key</code> → gitignored <code>local.properties</code></td></tr>
           <tr><td><code>TokenStorage</code></td><td><code>SharedPreferencesTokenStorage</code> (SharedPreferences <code>orbitwatch</code>)</td><td><code>FileTokenStorage</code> (файл <code>~/.orbitwatch_token</code>)</td></tr>
+          <tr><td><code>SettingsStorage</code></td><td><code>SharedPreferencesSettingsStorage</code></td><td><code>FileSettingsStorage</code> (<code>~/.orbitwatch_map_settings</code>)</td></tr>
         </tbody>
       </table>
     </div>
     <p>Android-манифест объявляет <code>INTERNET</code> и <code>android:usesCleartextTraffic="true"</code> — backend отдаётся по HTTP (не HTTPS), поэтому cleartext необходим и на эмуляторе, и на устройстве.</p>
 
     <h3>Интеграция NASA</h3>
-    <p><code>NasaClient</code> ходит в публичный, безключевой <code>images-api.nasa.gov/search</code> (GET <code>/search?q=…&amp;media_type=image</code>, заголовок <code>User-Agent: OrbitWatch/1.0</code> — NASA просит идентифицировать клиента). Модель ответа — <code>NasaCollection</code> → <code>NasaCollectionBody.items</code> → <code>NasaItem</code> (<code>data</code> + <code>links</code>), а наружу отдаётся плоский <code>NasaImage(title, description, imageUrl)</code>.</p>
+    <p><code>NasaClient</code> ходит в публичный <code>images-api.nasa.gov/search</code> (GET <code>/search?q=…&amp;media_type=image</code>, заголовок <code>User-Agent: OrbitWatch/1.0</code> — NASA просит идентифицировать клиента). Ключ API опционален (передаётся из composition root; без ключа деградирует к публичному безключевому поиску). Модель ответа — <code>NasaCollection</code> → <code>NasaCollectionBody.items</code> → <code>NasaItem</code> (<code>data</code> + <code>links</code>), а наружу отдаётся плоский доменный <code>NasaImage(title, description, imageUrl)</code>.</p>
     <ul>
       <li><b>Выбор превью-размера</b> — перебор суффиксов <code>~large</code> → <code>~medium</code> → <code>~small</code> → <code>~thumb</code> (без <code>~orig</code>: там бывают TIF/многомегабайтные файлы), затем <code>render == "image"</code>. Дополнительно фильтр по расширению (<code>.jpg/.jpeg/.png/.webp/.gif</code>).</li>
       <li><b>Грациозная деградация</b> — любой сбой (сеть, таймаут, плохой JSON, пустой результат) тихо возвращает <code>null</code>: изображение опционально и не ломает карточку объекта.</li>
@@ -2089,7 +2141,7 @@ classDiagram
     </ul>
 
     <h3>Тема: ретро-терминал NERV</h3>
-    <p>Палитра «Евангелион» зашита в <code>ui/theme/Color.kt</code> как обычные константы <code>Color</code>, <code>Theme.kt</code> собирает из них <code>darkColorScheme</code>, а <code>Type.kt</code> — моноширинную типографику (<code>FontFamily.Monospace</code>, letter-spacing для HUD-эффекта).</p>
+    <p>Палитра «Евангелион» зашита в <code>adapters/driving/ui/theme/Color.kt</code> как обычные константы <code>Color</code>, <code>Theme.kt</code> собирает из них <code>darkColorScheme</code>, а <code>Type.kt</code> — моноширинную типографику (<code>FontFamily.Monospace</code>, letter-spacing для HUD-эффекта).</p>
     <div class="tablewrap">
       <table>
         <thead><tr><th>Токен</th><th>Значение</th><th>Назначение</th></tr></thead>
@@ -2115,36 +2167,40 @@ classDiagram
       <li><b><code>OrbitalRadar</code></b> — радар орбитальной позиции: концентрические кольца, перекрестие, засечки каждые 30°, бегущий луч с послесвечением и метка объекта. Проецирует ECEF-координаты <code>x/z</code> на плоскость, масштабирует и зажимает метку в пределах радара; используется как визуальная замена, когда нет изображения NASA.</li>
       <li><b><code>StatePanels</code></b> — <code>LoadingPanel</code> (пульсирующая полоса), <code>ErrorPanel</code> (с опциональной кнопкой «Повторить»), <code>EmptyPanel</code> (заглушка «пусто»).</li>
     </ul>
-    <p><code>ui/common/ObjectUi.kt</code> добавляет расширения <code>color()</code>/<code>label()</code> для <code>ObjectCategory</code> и <code>ObjectStatus</code> (русские подписи «Спутник/Звезда/…», «Активен/Сошёл с орбиты/…»); <code>ui/common/Validation.kt</code> — <code>isValidEmail</code> (regex), <code>MIN_PASSWORD_LENGTH = 6</code>, <code>MIN_NICKNAME_LENGTH = 3</code>.</p>
+    <p><code>adapters/driving/ui/common/ObjectUi.kt</code> добавляет расширения <code>color()</code>/<code>label()</code> для <code>ObjectCategory</code> и <code>ObjectStatus</code> (русские подписи «Спутник/Звезда/…», «Активен/Сошёл с орбиты/…»); <code>adapters/driving/ui/common/Validation.kt</code> — <code>isValidEmail</code> (regex), <code>MIN_PASSWORD_LENGTH = 6</code>, <code>MIN_NICKNAME_LENGTH = 3</code>.</p>
 
     <h3>Экраны и навигация</h3>
-    <p>Пять экранов, маршруты описаны в <code>ui/navigation/Routes.kt</code>, <code>NavHost</code> собирается в корневом <code>App.kt</code> (стартовый маршрут — каталог).</p>
-    <pre class="code"><span class="c">// ui/navigation/Routes.kt</span>
+    <p>Шесть экранов; маршруты описаны в <code>adapters/driving/ui/navigation/Routes.kt</code>, <code>NavHost</code> собирается в корневом <code>adapters/driving/ui/App.kt</code> (стартовый маршрут — каталог). Один композабл <code>MapScreen</code> рендерится в трёх вариантах маршрута: полная карта (<code>map</code>), карта с фокусом на объекте (<code>map/{objectId}</code>) и локальная карта Земли (<code>local_earth</code>).</p>
+    <pre class="code"><span class="c">// adapters/driving/ui/navigation/Routes.kt</span>
 <span class="k">object</span> Routes {
-    <span class="k">const val</span> CATALOG   = "catalog"
-    <span class="k">const val</span> DETAIL    = "detail/{objectId}"
-    <span class="k">const val</span> LOGIN     = "login"
-    <span class="k">const val</span> REGISTER  = "register"
-    <span class="k">const val</span> FAVORITES = "favorites"
+    <span class="k">const val</span> CATALOG   = <span class="s">"catalog"</span>
+    <span class="k">const val</span> DETAIL    = <span class="s">"detail/{objectId}"</span>
+    <span class="k">const val</span> LOGIN     = <span class="s">"login"</span>
+    <span class="k">const val</span> REGISTER  = <span class="s">"register"</span>
+    <span class="k">const val</span> FAVORITES = <span class="s">"favorites"</span>
+    <span class="k">const val</span> MAP       = <span class="s">"map"</span>
+    <span class="k">const val</span> MAP_AT    = <span class="s">"map/{objectId}"</span>
+    <span class="k">const val</span> LOCAL_EARTH = <span class="s">"local_earth"</span>
 
-    <span class="k">const val</span> ARG_OBJECT_ID = "objectId"
-    <span class="k">fun</span> detail(objectId: String) = "detail/$objectId"
+    <span class="k">const val</span> ARG_OBJECT_ID = <span class="s">"objectId"</span>
+    <span class="k">fun</span> detail(objectId: String) = <span class="s">"detail/$objectId"</span>
+    <span class="k">fun</span> map(objectId: String) = <span class="s">"map/$objectId"</span>
 }</pre>
     <div class="tablewrap">
       <table>
         <thead><tr><th>Экран</th><th>Файл</th><th>ViewModel</th><th>Назначение</th></tr></thead>
         <tbody>
-          <tr><td><code>CatalogScreen</code></td><td><code>ui/screens/CatalogScreen.kt</code></td><td><code>CatalogViewModel</code></td><td>листинг + поиск + фильтры по категории/статусу</td></tr>
-          <tr><td><code>ObjectDetailScreen</code></td><td><code>ui/screens/ObjectDetailScreen.kt</code></td><td><code>ObjectDetailViewModel</code></td><td>карточка: позиция, пролёты, NASA, избранное</td></tr>
-          <tr><td><code>LoginScreen</code></td><td><code>ui/screens/LoginScreen.kt</code></td><td><code>AuthViewModel</code></td><td>вход</td></tr>
-          <tr><td><code>RegisterScreen</code></td><td><code>ui/screens/RegisterScreen.kt</code></td><td><code>AuthViewModel</code></td><td>регистрация + авто-вход</td></tr>
-          <tr><td><code>FavoritesScreen</code></td><td><code>ui/screens/FavoritesScreen.kt</code></td><td><code>FavoritesViewModel</code></td><td>избранное + удаление с подтверждением</td></tr>
+          <tr><td><code>CatalogScreen</code></td><td><code>adapters/driving/ui/screens/CatalogScreen.kt</code></td><td><code>CatalogViewModel</code></td><td>листинг + поиск + фильтры по категории/статусу</td></tr>
+          <tr><td><code>MapScreen</code></td><td><code>adapters/driving/ui/screens/MapScreen.kt</code></td><td><code>MapViewModel</code></td><td>карта космоса: объекты, орбиты, фокус на объекте, локальная Земля</td></tr>
+          <tr><td><code>ObjectDetailScreen</code></td><td><code>adapters/driving/ui/screens/ObjectDetailScreen.kt</code></td><td><code>ObjectDetailViewModel</code></td><td>карточка: позиция, пролёты, NASA, избранное</td></tr>
+          <tr><td><code>LoginScreen</code></td><td><code>adapters/driving/ui/screens/LoginScreen.kt</code></td><td><code>AuthViewModel</code></td><td>вход</td></tr>
+          <tr><td><code>RegisterScreen</code></td><td><code>adapters/driving/ui/screens/RegisterScreen.kt</code></td><td><code>AuthViewModel</code></td><td>регистрация + авто-вход</td></tr>
+          <tr><td><code>FavoritesScreen</code></td><td><code>adapters/driving/ui/screens/FavoritesScreen.kt</code></td><td><code>FavoritesViewModel</code></td><td>избранное + удаление с подтверждением</td></tr>
         </tbody>
       </table>
     </div>
     <p>Аргументы маршрута передаются через opaque-хранилище JetBrains <code>SavedState</code>: у <code>composable(Routes.DETAIL)</code> объявлен <code>navArgument(ARG_OBJECT_ID) { type = NavType.StringType }</code>, а в лямбде значение читается через <code>entry.arguments?.read { getStringOrNull(ARG_OBJECT_ID) }</code> (расширение <code>androidx.savedstate.read</code>). Навигация обратно — <code>popBackStack()</code>; после успешного входа/регистрации — тоже <code>popBackStack()</code>.</p>
-
-    <h3>Ключевые потоки</h3>
+    <p><b>Карта космоса</b> — <code>MapViewModel</code> подгружает каталог постранично (<code>PAGE_SIZE = 100</code>, между порциями — <code>yield()</code>), чтобы карта наполнялась плавно, без «замираний». Проекционная математика — чистый домен <code>core/domain/spacemap/SpaceMapMath.kt</code>; компоненты отрисовки — <code>SpaceMap</code>/<code>SpaceMapDraw</code>/<code>SpaceMapHud</code>/<code>OrbitWatchHud</code> в <code>components/</code>. Настраиваемые типы траекторий и их счёт — <code>MapSettingsController</code> (<code>DisplaySettingsPayload</code>).</p>
 
     <h3>Каталог: листинг и фильтры/поиск</h3>
     <figure>
@@ -2154,18 +2210,18 @@ sequenceDiagram
   autonumber
   participant UI as CatalogScreen
   participant VM as CatalogViewModel
-  participant R as CatalogRepository
+  participant GW as CatalogGateway (CatalogHttpAdapter)
   participant API as ApiClient
-  participant CAT as catalog-service :8080
+  participant CAT as catalog-service :8081
 
   UI->>VM: setCategory / setStatus / setQuery
   VM->>VM: filters.copy(...) → refresh()
-  VM->>R: search(category, status, query, page=0, size=200)
-  R->>API: GET /api/v1/objects?category=&status=&query=&page=0&size=200
+  VM->>GW: search(category, status, query, page=0, size=200)
+  GW->>API: GET /api/v1/objects?category=&status=&query=&page=0&size=200
   API->>CAT: REST (JSON)
   CAT-->>API: Page&lt;SpaceObject&gt;
-  API-->>R: ApiResult.Success
-  R-->>VM: ApiResult
+  API-->>GW: ApiResult.Success (DTO → домен)
+  GW-->>VM: ApiResult
   VM-->>UI: UiState.Success(items) / Empty / Error
       </pre></div>
       <figcaption>Фильтр, статус и строка поиска — один реактивный <code>CatalogFilters</code>; любое изменение сразу перезапрашивает каталог. За один раз грузится до 200 объектов (<code>size = 200</code>) — пагинации в UI нет.</figcaption>
@@ -2179,17 +2235,20 @@ sequenceDiagram
   autonumber
   participant UI as LoginScreen / RegisterScreen
   participant VM as AuthViewModel
-  participant R as AuthRepository
+  participant UC as AuthenticateUseCase
+  participant AD as UserHttpAdapter (AuthGateway)
   participant S as SessionManager
   participant USR as user-service :8083
 
   UI->>VM: login(email, password)
   VM->>VM: SubmitState.Submitting
-  VM->>R: login(email, password)
-  R->>USR: POST /api/v1/auth/login { email, password }
-  USR-->>R: AuthResponse { user, token }
-  R->>S: onLoggedIn(auth) → tokenStorage.save(token)
-  R-->>VM: Success(user)
+  VM->>UC: login(email, password)
+  UC->>AD: login(email, password)
+  AD->>USR: POST /api/v1/auth/login { email, password }
+  USR-->>AD: AuthResponse { user, token }
+  AD-->>UC: Success(AuthResponse)
+  UC->>S: onLoggedIn(auth) → tokenStorage.save(token)
+  UC-->>VM: Success(user)
   VM-->>UI: SubmitState.Done → popBackStack()
 
   Note over UI,USR: регистрация: POST /api/v1/auth/register, затем автоматический login (регистрация не выдаёт токен)
@@ -2205,15 +2264,15 @@ sequenceDiagram
   autonumber
   participant UI as FavoritesScreen / ObjectDetailScreen
   participant VM as FavoritesViewModel / ObjectDetailViewModel
-  participant R as FavoritesRepository
+  participant GW as UserHttpAdapter (FavoritesGateway)
   participant USR as user-service :8083
 
   UI->>UI: AlertDialog подтверждения / кнопка ★
   UI->>VM: remove(objectId) / addToFavorites(objectId)
-  VM->>R: DELETE / POST (Authorization: Bearer token)
-  R->>USR: REST
-  USR-->>R: 204 / 201
-  R-->>VM: Success
+  VM->>GW: DELETE / POST (Authorization: Bearer token)
+  GW->>USR: REST
+  USR-->>GW: 204 / 201
+  GW-->>VM: Success
   VM-->>UI: refresh() → обновлённый список / Done
       </pre></div>
       <figcaption>Добавление — из карточки объекта («★ В избранное», <code>SubmitState</code> показывает результат). Удаление — из списка избранного и необратимо, поэтому требует <code>AlertDialog</code> подтверждения; после успеха список перезагружается. Без входа операции отклоняются на клиенте («Войдите, чтобы…»).</figcaption>
@@ -2227,9 +2286,9 @@ sequenceDiagram
   autonumber
   participant UI as ObjectDetailScreen
   participant VM as ObjectDetailViewModel
-  participant CAT as CatalogRepository
-  participant SAT as SatelliteRepository
-  participant NASA as NasaClient
+  participant CAT as CatalogGateway
+  participant SAT as SatelliteGateway
+  participant NASA as ImageGateway (NasaClient)
   participant EXT as images-api.nasa.gov
 
   UI->>VM: load(objectId) (один раз на id)
@@ -2247,12 +2306,12 @@ sequenceDiagram
     </figure>
 
     <h3>Base URL и порты</h3>
-    <p><code>ApiConfig</code> собирает три адреса из платформенного <code>serverHost</code>.</p>
+    <p>Три адреса собираются в composition root <code>AppContainer</code> из платформенного <code>serverHost</code> и передаются адаптерам параметрами.</p>
     <div class="tablewrap">
       <table>
         <thead><tr><th>Сервис</th><th>Порт</th><th>Base URL</th><th>Примечание</th></tr></thead>
         <tbody>
-          <tr><td><code>catalog-service</code></td><td><code>:8080</code></td><td><code>http://{host}:8080</code></td><td>при docker на машине с занятым :8080 (Apache и т.п.) — хост-порт <code>8081</code></td></tr>
+          <tr><td><code>catalog-service</code></td><td><code>:8081</code></td><td><code>http://{host}:8081</code></td><td>при docker на машине с занятым :8080 (Apache и т.п.) — хост-порт <code>8081</code></td></tr>
           <tr><td><code>satellite-service</code></td><td><code>:8085</code></td><td><code>http://{host}:8085</code></td><td>—</td></tr>
           <tr><td><code>user-service</code></td><td><code>:8083</code></td><td><code>http://{host}:8083</code></td><td>—</td></tr>
         </tbody>
@@ -2260,23 +2319,40 @@ sequenceDiagram
     </div>
     <div class="note"><b>{host} = serverHost</b> — Desktop: <code>localhost</code>; Android-эмулятор: <code>10.0.2.2</code> (адрес хост-машины из эмулятора). Это единственное различие адресов между платформами.</div>
 
+    <h3>Архитектурные правила (ArchUnit)</h3>
+    <p>Границы слоёв зафиксированы тестом <code>src/desktopTest/…/architecture/ArchitectureRulesTest.kt</code>, который анализирует байткод главного набора исходников <code>com.artemwhite.client</code> (пакеты <code>core</code>, <code>adapters</code>, <code>platform</code>, <code>di</code>):</p>
+    <ol>
+      <li><b>Отсутствие циклов</b> — <code>slices().matching("com.artemwhite.client.(*)..").should().beFreeOfCycles()</code>.</li>
+      <li><b><code>core</code> не зависит от внешних слоёв</b> (<code>adapters</code>, <code>platform</code>, <code>di</code>).</li>
+      <li><b><code>core.domain</code> не зависит от <code>core.application</code></b>.</li>
+      <li><b><code>adapters.driving</code> не зависит</b> от <code>adapters.driven</code>, <code>platform</code>, <code>di</code>.</li>
+      <li><b><code>adapters.driven</code> не зависит</b> от <code>adapters.driving</code>, <code>platform</code>, <code>di</code>.</li>
+      <li><b><code>platform</code> зависит только от <code>core</code></b> (порты хранилищ), не от <code>adapters</code> и <code>di</code>.</li>
+    </ol>
+    <p>Тестовые классы исключаются из импорта (<code>ImportOption</code> отсекает <code>/desktop/test/</code>), чтобы общий тестовый хелпер не создавал ложных циклов. Метрики слоёв (файлы/строки) — в <code>docs/architecture/client-metrics.md</code>.</p>
+
     <h3>Тесты клиента</h3>
-    <p>Тесты клиента живут в двух сетах исходников: <code>commonTest</code> (чистая логика, исполняется и на JVM, и на Android) и <code>desktopTest</code> (JVM/JUnit; сюда же — ViewModel-тесты, которым нужен <code>Dispatchers.Main</code>). Запуск — <code>./gradlew desktopTest</code> (или <code>desktopTestDebugUnitTest</code> / <code>compileDebugUnitTestKotlinAndroid</code> для проверки Android-компиляции). Итого <b>54 теста</b>, все зелёные.</p>
+    <p>Тесты клиента живут в двух сетах исходников: <code>commonTest</code> (чистая логика, исполняется и на JVM, и на Android) и <code>desktopTest</code> (JVM/JUnit; сюда же — ViewModel-тесты, которым нужен <code>Dispatchers.Main</code>, и ArchUnit). Запуск — <code>./gradlew desktopTest</code> (или <code>compileDebugKotlinAndroid</code> для проверки Android-компиляции). Итого <b>147 тестов</b>, все зелёные.</p>
     <div class="tablewrap">
       <table>
         <thead><tr><th>Сюита</th><th>Тестов</th><th>Что проверяет</th></tr></thead>
         <tbody>
-          <tr><td><code>NetworkErrorTest</code></td><td>9</td><td>маппинг исключений/HTTP-статусов в русские сообщения (<code>toUserMessage</code>, <code>statusMessage</code>, RFC 7807 <code>parseProblemDetail</code>)</td></tr>
+          <tr><td><code>SpaceMapMathTest</code></td><td>28</td><td>математика отображения/проекций (домен)</td></tr>
+          <tr><td><code>SatelliteTypesTest</code></td><td>14</td><td>типы спутников и настройки по умолчанию</td></tr>
+          <tr><td><code>ModelsTest</code></td><td>11</td><td>round-trip домен → DTO → JSON → домен, enum'ы по имени</td></tr>
+          <tr><td><code>SatelliteOrbitMathTest</code></td><td>11</td><td>расчёт орбит</td></tr>
+          <tr><td><code>NetworkErrorTest</code></td><td>9</td><td>маппинг исключений/HTTP-статусов в русские сообщения (RFC 7807)</td></tr>
+          <tr><td><code>NasaClientTest</code></td><td>9</td><td>поиск NASA, выбор превью-размера, graceful degradation</td></tr>
           <tr><td><code>ApiClientTest</code></td><td>8</td><td>успех/ошибка/таймаут <code>get</code>/<code>post</code>/<code>delete</code>, подстановка <code>Authorization</code></td></tr>
-          <tr><td><code>ApiResultMappersTest</code></td><td>2</td><td>преобразование <code>ApiResult</code> в <code>UiState</code></td></tr>
-          <tr><td><code>ModelsTest</code></td><td>8</td><td>сериализация/десериализация DTO и enum'ов (контракт совпадает с backend)</td></tr>
-          <tr><td><code>NasaClientTest</code></td><td>9</td><td>поиск NASA, выбор превью-размера, graceful degradation (<code>null</code> при сбое/пусто)</td></tr>
-          <tr><td><code>RepositoriesTest</code></td><td>6</td><td>четыре репозитория: URL, параметры, токен, персист сессии через <code>SessionManager</code></td></tr>
-          <tr><td><code>AuthViewModelTest</code></td><td>2</td><td>вход и регистрация (успех → <code>Done</code>, ошибка → <code>Failed</code>)</td></tr>
+          <tr><td><code>MapSettingsTest</code></td><td>8</td><td>кодирование/декодирование настроек (снимок ↔ домен)</td></tr>
+          <tr><td><code>ArchitectureRulesTest</code></td><td>6</td><td>циклы и направления зависимостей между слоями (ArchUnit)</td></tr>
+          <tr><td><code>DecodeTextTest</code> / <code>ObjectUiTest</code> / <code>VisibilityFilterTest</code></td><td>6+6+6</td><td>компоненты HUD, подписи категорий, фильтры видимости</td></tr>
+          <tr><td><code>SessionManagerTest</code></td><td>4</td><td>персист токена, восстановление при старте, logout</td></tr>
           <tr><td><code>CatalogViewModelTest</code></td><td>3</td><td>загрузка каталога, фильтры/поиск, пусто → <code>Empty</code></td></tr>
           <tr><td><code>ValidationTest</code></td><td>3</td><td>валидация email/пароля/ника</td></tr>
-          <tr><td><code>ObjectDetailViewModelTest</code></td><td>2</td><td>параллельная загрузка позиции/пролётов/NASA, избранное</td></tr>
-          <tr><td><code>FavoritesViewModelTest</code></td><td>2</td><td>список избранного и удаление</td></tr>
+          <tr><td><code>CatalogContractTest</code> / <code>SatelliteContractTest</code> / <code>UserContractTest</code></td><td>1+2+2</td><td>проводной JSON-формат адаптеров (ACL)</td></tr>
+          <tr><td><code>ApiResultMappersTest</code> / <code>AuthenticateUseCaseTest</code></td><td>2+2</td><td><code>ApiResult → UiState</code>; вход/регистрация + сессия</td></tr>
+          <tr><td><code>AuthViewModelTest</code> / <code>FavoritesViewModelTest</code> / <code>ObjectDetailViewModelTest</code></td><td>2+2+2</td><td>ViewModel'и: вход, избранное, карточка</td></tr>
         </tbody>
       </table>
     </div>
@@ -2291,7 +2367,7 @@ sequenceDiagram
     <div class="note"><b>Ключевая техника — детерминированный MockEngine</b>. Ktor <code>MockEngine</code> по умолчанию выполняет обработчики на IO-диспетчере (реальный поток), поэтому в ViewModel-тестах на <code>runTest(StandardTestDispatcher)</code> вызов <code>advanceUntilIdle()</code> возвращался <i>раньше</i>, чем мок-ответ завершался — состояние «зависало» в <code>Loading</code>/<code>Submitting</code>. Хелпер <code>testMockEngine</code> создаёт движок через <code>MockEngine.create { this.dispatcher = dispatcher; addHandler(handler) }</code>, привязывая обработчик к тому же <code>StandardTestDispatcher</code>, чей <code>scheduler</code> использует <code>Dispatchers.setMain</code> + <code>viewModelScope</code> (<code>Main.immediate</code> делегирует в него). После этого <code>advanceUntilIdle()</code> полностью докручивает и корутину ViewModel, и мок-ответ.</div>
 
     <div class="patterns">
-      <b>Паттерны</b> — <span class="p">MVVM + UDF</span>: <code>StateFlow</code> + <code>collectAsState()</code>, события — методы. <span class="p">Repository</span>: четыре репозитория скрывают <code>ApiClient</code>. <span class="p">Manual DI / Composition Root</span>: <code>AppContainer</code>. <span class="p">Expect/Actual</span>: <code>platform</code>-мост к платформам. <span class="p">Sealed-иерархии (ADT)</span>: <code>UiState</code>, <code>SubmitState</code>, <code>ApiResult</code>. <span class="p">Graceful degradation</span>: NASA-изображение опционально (<code>null</code> → радар/заглушка).
+      <b>Паттерны</b> — <span class="p">Гексагональная (ports &amp; adapters)</span>: <code>core</code>/<code>adapters</code>/<code>di</code>. <span class="p">MVVM + UDF</span>: <code>StateFlow</code> + <code>collectAsState()</code>, события — методы. <span class="p">Anti-Corruption Layer</span>: DTO + мапперы в <code>adapters/driven</code>. <span class="p">Manual DI / Composition Root</span>: <code>AppContainer</code>. <span class="p">Expect/Actual</span>: <code>platform</code>-мост. <span class="p">Sealed-иерархии (ADT)</span>: <code>UiState</code>, <code>SubmitState</code>, <code>ApiResult</code>. <span class="p">Graceful degradation</span>: NASA-изображение опционально.
     </div>
   </section>
 

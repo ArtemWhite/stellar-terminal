@@ -10,6 +10,7 @@ import com.artemwhite.satellite.domain.ports.outbound.ObjectRegistryClient
 import com.artemwhite.satellite.domain.ports.outbound.PositionCalculator
 import com.artemwhite.satellite.domain.ports.outbound.SatelliteRepository
 import com.artemwhite.satellite.domain.ports.outbound.TleProvider
+import com.artemwhite.shared.model.NoradIds
 import com.artemwhite.shared.model.SatelliteEvent
 import com.artemwhite.shared.model.enums.EventType
 import com.artemwhite.shared.model.enums.ObjectStatus
@@ -46,6 +47,8 @@ class SyncSatellitesUseCase(
                 return SyncReport(updated = 0, failed = 0, decayed = 0)
             }
 
+        registerNewSatellites(activeByNoradId)
+
         val outcomes =
             runBlocking {
                 val semaphore = Semaphore(parallelism.coerceAtLeast(1))
@@ -62,6 +65,28 @@ class SyncSatellitesUseCase(
         val failed = outcomes.count { it == Outcome.FAILED }
         log.info("Sync finished: {} updated, {} decayed, {} failed", updated, decayed, failed)
         return SyncReport(updated = updated, failed = failed, decayed = decayed)
+    }
+
+    /**
+     * Регистрирует спутники, впервые встреченные в TLE-наборе, но ещё не занесённые
+     * в таблицу `satellites`. objectId выводится детерминированно из NORAD id — тот же
+     * UUID, который catalog-service использует для SpaceObject, поэтому идентификаторы
+     * каталога и спутника совпадают без gRPC-резолва по sourceId.
+     */
+    private fun registerNewSatellites(activeByNoradId: Map<Int, ActiveTle>) {
+        val registeredNoradIds = repository.findAll().map { it.noradId }.toSet()
+        activeByNoradId.values
+            .filter { it.noradId !in registeredNoradIds }
+            .forEach { active ->
+                try {
+                    repository.saveSatellite(
+                        Satellite.create(NoradIds.toObjectId(active.noradId), active.noradId),
+                    )
+                    log.info("Auto-registered satellite with NORAD id {}", active.noradId)
+                } catch (e: RuntimeException) {
+                    log.error("Failed to auto-register satellite with NORAD id {}", active.noradId, e)
+                }
+            }
     }
 
     private fun process(

@@ -13,6 +13,7 @@ import com.artemwhite.satellite.testutil.SatelliteFixtures.NOW
 import com.artemwhite.satellite.testutil.SatelliteFixtures.SAMPLE_POSITION
 import com.artemwhite.satellite.testutil.SatelliteFixtures.activeTle
 import com.artemwhite.satellite.testutil.SatelliteFixtures.satellite
+import com.artemwhite.shared.model.NoradIds
 import com.artemwhite.shared.model.ObjectRef
 import com.artemwhite.shared.model.SatelliteEvent
 import com.artemwhite.shared.model.enums.EventType
@@ -141,6 +142,39 @@ class SyncSatellitesUseCaseTest {
         assertThat(repository.findSatellite(tracked.objectId)!!.status).isEqualTo(ObjectStatus.ACTIVE)
         assertThat(registry.statusUpdates).isEmpty()
         assertThat(published).isEmpty()
+    }
+
+    @Test
+    fun `auto-registers satellites missing from the table with a deterministic objectId`() {
+        val report = useCase(listOf(activeTle(25544), activeTle(25545)), okCalculator).sync()
+
+        assertThat(report.updated).isEqualTo(2)
+        assertThat(report.failed).isZero()
+        assertThat(report.decayed).isZero()
+
+        val registered = repository.findAll()
+        assertThat(registered).hasSize(2)
+        assertThat(registered.map { it.noradId }).containsExactlyInAnyOrder(25544, 25545)
+        assertThat(registered.map { it.objectId }).containsExactlyInAnyOrder(
+            NoradIds.toObjectId(25544),
+            NoradIds.toObjectId(25545),
+        )
+        assertThat(repository.findTle(NoradIds.toObjectId(25544))).isNotNull
+        assertThat(repository.findSnapshots(NoradIds.toObjectId(25544), 0, 10).items).hasSize(1)
+    }
+
+    @Test
+    fun `does not duplicate a satellite that is already registered`() {
+        val existing = satellite(UUID.randomUUID(), 25544)
+        repository.saveSatellite(existing)
+
+        val report = useCase(listOf(activeTle(25544), activeTle(25545)), okCalculator).sync()
+
+        assertThat(report.updated).isEqualTo(2)
+        assertThat(repository.findAll()).hasSize(2)
+        // Существующий спутник сохранил свой (админский) objectId, а не пересоздался.
+        assertThat(repository.findSatellite(existing.objectId)).isNotNull
+        assertThat(repository.findSatellite(NoradIds.toObjectId(25544))).isNull()
     }
 
     @Test

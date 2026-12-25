@@ -42,3 +42,15 @@ nasa:
     url: https://ssd-api.jpl.nasa.gov/sbdb_query.api
     limit: 1000
     timeout-ms: 10000
+
+celestrak:
+  url: '${CELESTRAK_URL:https://celestrak.org/NORAD/elements/gp.php?GROUP=active&FORMAT=tle}'
+  timeout-ms: ${CELESTRAK_TIMEOUT_MS:10000}
+
+n2yo:
+  # Задел под обогащение метаданных спутников (N2YO Satellite API). Пока не используется:
+  # CelesTrak — основной источник спутников, а N2YO подключать только если понадобятся
+  # поля, которых нет в TLE (например, расширенные имена/категории).
+  api-key: ${N2YO_API_KEY:}
+  url: https://api.n2yo.com/rest/v1/satellite
+  timeout-ms: 10000

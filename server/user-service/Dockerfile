@@ -1,6 +1,11 @@
 # ---- build stage ----
 FROM eclipse-temurin:17-jdk AS build
 
+# Docker Desktop (особенно на Windows) иногда рвёт TLS-handshake к Maven Central
+# (IPv6/MTU). Форсируем IPv4 для всех JVM в стадии сборки, чтобы Gradle-демон
+# стабильно скачивал зависимости.
+ENV JAVA_TOOL_OPTIONS="-Djava.net.preferIPv4Stack=true -Dhttps.protocols=TLSv1.2"
+
 # The monorepo root is the build context so shared/ is compiled from source via
 # includeBuild (settings.gradle.kts) instead of resolving from GitHub Packages.
 # Copy build scripts first, then resolve dependencies — this layer is cached and

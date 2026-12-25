@@ -102,6 +102,17 @@ class SpaceObjectIntegrationTest {
     }
 
     @Test
+    fun `searches objects by description query case-insensitively`() {
+        createObject("ISS", "SATELLITE", "SCIENTIFIC")
+        createObject("Betelgeuse", "STAR", null, description = "A red supergiant in Orion")
+
+        mockMvc.perform(get("/api/v1/objects").param("query", "supergiant"))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.total").value(1))
+            .andExpect(jsonPath("$.items[0].name").value("Betelgeuse"))
+    }
+
+    @Test
     fun `combines category and status filters`() {
         createObject("ISS", "SATELLITE", "SCIENTIFIC")
         createObject("Betelgeuse", "STAR", null)
@@ -217,6 +228,7 @@ class SpaceObjectIntegrationTest {
         name: String,
         category: String,
         subcategory: String?,
+        description: String = "some description",
     ): String {
         val subcategoryField = subcategory?.let { "\"subcategory\": \"$it\"," } ?: ""
         val payload =
@@ -225,7 +237,7 @@ class SpaceObjectIntegrationTest {
               "name": "$name",
               "category": "$category",
               $subcategoryField
-              "description": "some description",
+              "description": "$description",
               "sourceId": "src-1",
               "sourceType": "MANUAL"
             }

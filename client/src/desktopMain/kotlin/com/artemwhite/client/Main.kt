@@ -1,18 +1,22 @@
 package com.artemwhite.client
 
 import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.painter.BitmapPainter
+import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
 import coil3.network.ktor3.KtorNetworkFetcherFactory
 import com.artemwhite.client.di.AppContainer
+import com.artemwhite.client.platform.FileSettingsStorage
 import com.artemwhite.client.platform.FileTokenStorage
-import com.artemwhite.client.ui.App
+import com.artemwhite.client.adapters.driving.ui.App
 import java.io.File
 import java.io.PrintWriter
 import java.io.StringWriter
 import java.time.Instant
+import javax.imageio.ImageIO
 
 /** Пишет любые непойманные исключения в лог рядом с домашней папкой — для диагностики. */
 private fun installCrashLog() {
@@ -30,6 +34,17 @@ private fun installCrashLog() {
     }
 }
 
+/** Грузит вайрфрейм-Землю из ресурсов для заголовка/таскбара. Сбой — не критичен. */
+private fun loadWindowIcon(): BitmapPainter? = try {
+    val stream = AppContainer::class.java.getResourceAsStream("/icon/icon_256.png") ?: return null
+    stream.use { input ->
+        val image = ImageIO.read(input) ?: return null
+        BitmapPainter(image.toComposeImageBitmap())
+    }
+} catch (_: Exception) {
+    null
+}
+
 fun main() {
     installCrashLog()
 
@@ -41,10 +56,11 @@ fun main() {
     }
 
     application {
-        val container = remember { AppContainer(FileTokenStorage()) }
+        val container = remember { AppContainer(FileTokenStorage(), FileSettingsStorage()) }
         Window(
             onCloseRequest = ::exitApplication,
             title = "OrbitWatch — Stellar Terminal",
+            icon = loadWindowIcon(),
         ) {
             App(container)
         }
