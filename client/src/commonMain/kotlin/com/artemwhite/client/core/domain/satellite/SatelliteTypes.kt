@@ -41,7 +41,7 @@ data class SatelliteTypeSettings(
     val visible: Boolean = true,
     /** Сколько объектов этого типа показывать (первые N по стабильной сортировке id). */
     val count: Int = Int.MAX_VALUE,
-    val trajectoryMode: TrajectoryMode = TrajectoryMode.FULL_ORBIT,
+    val trajectoryMode: TrajectoryMode = TrajectoryMode.SELECTED_ONLY,
     val tailLength: Int = DEFAULT_TAIL_LENGTH,
     val lineOpacity: Float = DEFAULT_LINE_OPACITY,
 ) {

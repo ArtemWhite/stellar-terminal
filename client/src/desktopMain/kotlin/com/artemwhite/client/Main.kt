@@ -1,5 +1,6 @@
 package com.artemwhite.client
 
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.graphics.toComposeImageBitmap
@@ -9,6 +10,7 @@ import coil3.ImageLoader
 import coil3.SingletonImageLoader
 import coil3.network.ktor3.KtorNetworkFetcherFactory
 import com.artemwhite.client.di.AppContainer
+import com.artemwhite.client.platform.DarkTitleBar
 import com.artemwhite.client.platform.FileSettingsStorage
 import com.artemwhite.client.platform.FileTokenStorage
 import com.artemwhite.client.adapters.driving.ui.App
@@ -17,6 +19,7 @@ import java.io.PrintWriter
 import java.io.StringWriter
 import java.time.Instant
 import javax.imageio.ImageIO
+import kotlinx.coroutines.delay
 
 /** Пишет любые непойманные исключения в лог рядом с домашней папкой — для диагностики. */
 private fun installCrashLog() {
@@ -62,6 +65,18 @@ fun main() {
             title = "OrbitWatch — Stellar Terminal",
             icon = loadWindowIcon(),
         ) {
+            // Тёмный нативный заголовок окна (Windows). Окно реализуется не сразу — ждём появления HWND.
+            val win = window
+            LaunchedEffect(win) {
+                var hwnd = 0L
+                var attempts = 0
+                while (hwnd == 0L && attempts < 60) {
+                    hwnd = DarkTitleBar.hwndOf(win)
+                    if (hwnd == 0L) delay(50)
+                    attempts++
+                }
+                DarkTitleBar.apply(hwnd)
+            }
             App(container)
         }
     }

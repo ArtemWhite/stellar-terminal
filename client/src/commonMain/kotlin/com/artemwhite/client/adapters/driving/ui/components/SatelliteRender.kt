@@ -28,17 +28,19 @@ import com.artemwhite.client.core.domain.spacemap.EARTH_RADIUS
 import com.artemwhite.client.core.domain.spacemap.Marker
 import com.artemwhite.client.core.domain.spacemap.SATELLITE_BRIGHTNESS_BUCKETS
 import com.artemwhite.client.core.domain.spacemap.SATELLITE_LIMB_DIM
-import com.artemwhite.client.core.domain.spacemap.SATELLITE_OCCLUDED_DIM
 import com.artemwhite.client.core.domain.spacemap.SATELLITE_RADIUS
 import com.artemwhite.client.core.domain.spacemap.SatelliteOcclusion
 import com.artemwhite.client.core.domain.spacemap.SatelliteOrbitSpec
 import com.artemwhite.client.core.domain.spacemap.SpaceObjectIndex
 import com.artemwhite.client.core.domain.spacemap.Vec3
+import com.artemwhite.client.core.domain.spacemap.clipSegmentByEarth
 import com.artemwhite.client.core.domain.spacemap.deterministicAngle
 import com.artemwhite.client.core.domain.spacemap.project
 import com.artemwhite.client.core.domain.spacemap.satelliteBrightnessBucket
 import com.artemwhite.client.core.domain.spacemap.satelliteOcclusion
 import com.artemwhite.client.core.domain.spacemap.satelliteOrbitPath3
+import com.artemwhite.client.core.domain.spacemap.satellitePoint3
+import com.artemwhite.client.core.domain.spacemap.satelliteSwarmDimFactor
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.min
@@ -58,6 +60,9 @@ private const val SATELLITE_GLOW_SCALE = 3.4f
 
 /** Непрозрачность ореола относительно ядра. */
 private const val SATELLITE_GLOW_ALPHA = 0.30f
+
+/** Постоянный пиксельный радиус глоу станции (не зависит от окна/зума). */
+private const val STATION_HALO_PX = 12f
 
 /** Доля точек роя, мерцающих (детерминированно по id, ~5%). */
 private const val TWINKLE_FRACTION = 0.05
@@ -88,6 +93,7 @@ internal fun DrawScope.drawSatelliteSwarm(
     filterCategories: Set<ObjectCategory>,
     selectedId: String?,
     focusObjectId: String?,
+    hoveredSatId: String?,
     textMeasurer: TextMeasurer,
     labelStyle: TextStyle,
 ) {
@@ -115,16 +121,18 @@ internal fun DrawScope.drawSatelliteSwarm(
         val type = m.spaceType ?: continue
         val px = cx + m.x.toFloat() * unit
         val py = cy - m.y.toFloat() * unit
-        if (type == SpaceObjectType.STATION) {
-            stations.add(m)
-            continue
-        }
         val occlusion = if (showLocalEarth) {
             val dx = m.x - earthP.x
             val dy = m.y - earthP.y
             satelliteOcclusion(m.depth, earthDepth, sqrt(dx * dx + dy * dy), earthScreenR)
         } else {
             SatelliteOcclusion.FRONT
+        }
+        // Заслонённые Землёй спутники (и станции) не рисуем вовсе — тело планеты непрозрачно.
+        if (occlusion == SatelliteOcclusion.OCCLUDED) continue
+        if (type == SpaceObjectType.STATION) {
+            stations.add(m)
+            continue
         }
         val off = Offset(px, py)
         buckets[type.ordinal][occlusion.ordinal][satelliteBrightnessBucket(m.brightness)].add(off)
@@ -133,7 +141,7 @@ internal fun DrawScope.drawSatelliteSwarm(
         }
     }
 
-    drawSwarm(buckets, twinklers, showLocalEarth, pulse)
+    drawSwarm(buckets, twinklers, showLocalEarth, pulse, satelliteSwarmDimFactor(visible.size))
 
     // Станции — крупнее, поверх роя, с подписями и антиперекрытием.
     val stationBaseR = (SATELLITE_RADIUS.toFloat() * unit * min(camera.zoom, 1.0).toFloat()).coerceAtLeast(2f)
@@ -141,7 +149,16 @@ internal fun DrawScope.drawSatelliteSwarm(
     for (m in stations) {
         val px = cx + m.x.toFloat() * unit
         val py = cy - m.y.toFloat() * unit
-        drawStationMarker(m, px, py, stationBaseR, pulse, selectedId, focusObjectId, textMeasurer, labelStyle, placedLabels)
+        drawStationMarker(m, px, py, stationBaseR, pulse, selectedId, focusObjectId, hoveredSatId, textMeasurer, labelStyle, placedLabels)
+    }
+
+    // Наведение на обычный спутник: подсветка + короткая подпись поверх роя.
+    val hovered = visible.firstOrNull { it.objectId == hoveredSatId && it.spaceType != SpaceObjectType.STATION }
+    if (hovered != null) {
+        val px = cx + hovered.x.toFloat() * unit
+        val py = cy - hovered.y.toFloat() * unit
+        val color = hovered.spaceType?.color() ?: ObjectCategory.SATELLITE.color()
+        drawHoverHighlight(px, py, color, hovered.label, textMeasurer, labelStyle)
     }
 }
 
@@ -151,6 +168,7 @@ private fun DrawScope.drawSwarm(
     twinklers: Array<MutableList<Offset>>,
     showLocalEarth: Boolean,
     pulse: Float,
+    swarmDim: Float = 1f,
 ) {
     for (type in SpaceObjectType.entries) {
         if (type == SpaceObjectType.STATION) continue
@@ -160,7 +178,7 @@ private fun DrawScope.drawSwarm(
                 when (occ) {
                     SatelliteOcclusion.FRONT -> 1.0f
                     SatelliteOcclusion.LIMB -> SATELLITE_LIMB_DIM.toFloat()
-                    SatelliteOcclusion.OCCLUDED -> SATELLITE_OCCLUDED_DIM.toFloat()
+                    SatelliteOcclusion.OCCLUDED -> 0f // заслонённые точки не кладутся в корзину
                 }
             } else 1.0f
             if (occAlpha <= 0.02f) continue
@@ -168,7 +186,7 @@ private fun DrawScope.drawSwarm(
                 val offsets = buckets[type.ordinal][occ.ordinal][bucket]
                 if (offsets.isEmpty()) continue
                 val size = SATELLITE_CORE_SIZE[bucket]
-                val alpha = SATELLITE_CORE_ALPHA[bucket] * occAlpha
+                val alpha = SATELLITE_CORE_ALPHA[bucket] * occAlpha * swarmDim
                 drawPoints(
                     points = offsets,
                     pointMode = PointMode.Points,
@@ -190,7 +208,7 @@ private fun DrawScope.drawSwarm(
         // Мерцающее подмножество — один доп. аддитивный проход на тип.
         val tw = twinklers[type.ordinal]
         if (tw.isNotEmpty()) {
-            val twinkleAlpha = (0.20f + 0.35f * (0.5f + 0.5f * pulse)).coerceIn(0f, 1f)
+            val twinkleAlpha = (0.20f + 0.35f * (0.5f + 0.5f * pulse)).coerceIn(0f, 1f) * swarmDim
             drawPoints(
                 points = tw,
                 pointMode = PointMode.Points,
@@ -212,6 +230,7 @@ private fun DrawScope.drawStationMarker(
     pulse: Float,
     selectedId: String?,
     focusObjectId: String?,
+    hoveredSatId: String?,
     textMeasurer: TextMeasurer,
     labelStyle: TextStyle,
     placedLabels: MutableList<Offset>,
@@ -220,7 +239,8 @@ private fun DrawScope.drawStationMarker(
     val a = m.alpha.toFloat().coerceIn(0f, 1f)
     val r = (baseR * 2.2f).coerceAtLeast(3f)
 
-    drawCircle(color.copy(alpha = 0.16f * a), radius = r * 2.2f, center = Offset(px, py))
+    // Глоу станции — постоянный пиксельный радиус (не зависит от окна/зума).
+    drawCircle(color.copy(alpha = 0.16f * a), radius = STATION_HALO_PX, center = Offset(px, py))
     drawCircle(
         color = color.copy(alpha = (0.5f + 0.3f * pulse) * a),
         radius = r * (1.5f + 0.3f * pulse),
@@ -234,15 +254,40 @@ private fun DrawScope.drawStationMarker(
         drawReticle(px, py, baseR * 1.4f, pulse)
     }
 
-    if (m.label.isNotBlank() && a >= 0.4f) {
+    // Наведение на станцию: подсветка-кольцо + подпись всегда (мимо антиперекрытия).
+    if (m.objectId == hoveredSatId) {
+        drawCircle(color.copy(alpha = 0.9f * a), radius = r * 1.8f, center = Offset(px, py), style = Stroke(1.5.dp.toPx()))
+    }
+
+    if (m.label.isNotBlank() && (a >= 0.4f || m.objectId == hoveredSatId)) {
         val labelColor = if (m.objectId == selectedId || m.objectId == focusObjectId) EvaDanger else color
         val lx = px + r + 5f
         val ly = py - labelStyle.fontSize.value / 2f
         val center = Offset(lx, ly)
         val overlaps = placedLabels.any { (it - center).getDistance() < 18f }
-        if (!overlaps && lx < size.width && ly < size.height) {
+        val drawIt = m.objectId == hoveredSatId || !overlaps
+        if (drawIt && lx < size.width && ly < size.height) {
             placedLabels.add(center)
             drawText(textMeasurer, m.label, Offset(lx, ly), labelStyle.copy(color = labelColor.copy(alpha = a)))
+        }
+    }
+}
+
+/** Подсветка наведённого спутника (обычная точка роя): кольцо + короткая подпись. */
+private fun DrawScope.drawHoverHighlight(
+    px: Float,
+    py: Float,
+    color: Color,
+    label: String,
+    textMeasurer: TextMeasurer,
+    labelStyle: TextStyle,
+) {
+    drawCircle(color.copy(alpha = 0.9f), radius = 6f, center = Offset(px, py), style = Stroke(1.5.dp.toPx()))
+    if (label.isNotBlank()) {
+        val lx = px + 8f
+        val ly = py - labelStyle.fontSize.value / 2f
+        if (lx < size.width && ly < size.height) {
+            drawText(textMeasurer, label, Offset(lx, ly), labelStyle.copy(color = color))
         }
     }
 }
@@ -358,20 +403,6 @@ internal fun DrawScope.drawLocalEarthWireframe(
     }
 }
 
-/** Тонкая стальная/циановая сфера-кольцо оболочки орбит вместо старого оранжевого бублика. */
-internal fun DrawScope.drawOrbitShell(
-    earth: Vec3,
-    radius: Double,
-    camera: Camera,
-    cx: Float,
-    cy: Float,
-    unit: Float,
-    reveal: Float = 1f,
-) {
-    drawRing3(earth, radius, camera, GitSCyan, 0.18f * reveal, cx, cy, unit, 2.2.dp.toPx())
-    drawRing3(earth, radius, camera, GitSCyan, 0.50f * reveal, cx, cy, unit, 0.8.dp.toPx())
-}
-
 /**
  * Полная орбита спутника: реальная — тонкая сплошная со свечением, SIM — пунктир.
  * [lineOpacity] уже умножен на автозатемнение [autoOrbitDim] и прозрачность настройки типа.
@@ -389,16 +420,19 @@ internal fun DrawScope.drawSatelliteOrbit(
 ) {
     val pts = satelliteOrbitPath3(spec, earth)
     if (spec.simulated) {
-        drawOrbitPolyline(pts, camera, color, 0.20f * alpha * lineOpacity, 0.8.dp.toPx(), cx, cy, unit, dashed = true)
+        drawOrbitPolyline(pts, earth, camera, color, 0.20f * alpha * lineOpacity, 0.8.dp.toPx(), cx, cy, unit, dashed = true)
     } else {
-        drawOrbitPolyline(pts, camera, color, 0.10f * alpha * lineOpacity, 2.2.dp.toPx(), cx, cy, unit, dashed = false)
-        drawOrbitPolyline(pts, camera, color, 0.62f * alpha * lineOpacity, 0.8.dp.toPx(), cx, cy, unit, dashed = false)
+        drawOrbitPolyline(pts, earth, camera, color, 0.10f * alpha * lineOpacity, 2.2.dp.toPx(), cx, cy, unit, dashed = false)
+        drawOrbitPolyline(pts, earth, camera, color, 0.62f * alpha * lineOpacity, 0.8.dp.toPx(), cx, cy, unit, dashed = false)
     }
 }
 
-/** Ломаная орбиты: [dashed] — пунктир через PathEffect, иначе сплошные сегменты. */
+/** Ломаная орбиты: [dashed] — пунктир через PathEffect, иначе сплошные сегменты.
+ *  Каждый сегмент клиппится непрозрачным диском Земли ([clipSegmentByEarth]), поэтому
+ *  часть орбиты позади планеты не просвечивает сквозь тело. */
 private fun DrawScope.drawOrbitPolyline(
     pts: List<Vec3>,
+    earth: Vec3,
     camera: Camera,
     color: Color,
     alpha: Float,
@@ -409,26 +443,25 @@ private fun DrawScope.drawOrbitPolyline(
     dashed: Boolean,
 ) {
     if (pts.size < 2) return
+    val segments = clipOrbitToFront(pts, camera, earth)
+    if (segments.isEmpty()) return
     if (dashed) {
         val path = Path()
-        for ((i, p) in pts.withIndex()) {
-            val np = project(p, camera)
-            val x = cx + np.x.toFloat() * unit
-            val y = cy - np.y.toFloat() * unit
-            if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+        for (seg in segments) {
+            val na = project(seg.first, camera)
+            val nb = project(seg.second, camera)
+            path.moveTo(cx + na.x.toFloat() * unit, cy - na.y.toFloat() * unit)
+            path.lineTo(cx + nb.x.toFloat() * unit, cy - nb.y.toFloat() * unit)
         }
-        path.close()
         drawPath(
             path = path,
             color = color.copy(alpha = alpha),
             style = Stroke(width, pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 5f))),
         )
     } else {
-        for (i in pts.indices) {
-            val a = pts[i]
-            val b = pts[(i + 1) % pts.size]
-            val na = project(a, camera)
-            val nb = project(b, camera)
+        for (seg in segments) {
+            val na = project(seg.first, camera)
+            val nb = project(seg.second, camera)
             drawLine(
                 color.copy(alpha = alpha),
                 Offset(cx + na.x.toFloat() * unit, cy - na.y.toFloat() * unit),
@@ -437,6 +470,15 @@ private fun DrawScope.drawOrbitPolyline(
             )
         }
     }
+}
+
+/** Видимые под-отрезки замкнутой ломаной [pts] после клиппинга диском Земли. */
+private fun clipOrbitToFront(pts: List<Vec3>, camera: Camera, earth: Vec3): List<Pair<Vec3, Vec3>> {
+    val out = mutableListOf<Pair<Vec3, Vec3>>()
+    for (i in pts.indices) {
+        out.addAll(clipSegmentByEarth(pts[i], pts[(i + 1) % pts.size], camera, earth))
+    }
+    return out
 }
 
 /** Короткий «хвост» орбиты позади спутника: градиент затухания от головы к хвосту. */
@@ -452,27 +494,27 @@ internal fun DrawScope.drawSatelliteTail(
     cy: Float,
     unit: Float,
 ) {
-    val m0 = spec.phaseRad + 2.0 * PI * (days / spec.periodDays)
-    val inc = spec.inclinationDeg * PI / 180.0
-    val node = spec.nodeDeg * PI / 180.0
     val n = 12
-    val span = 0.6
+    val span = 0.6 // хвост длиной 0.6 рад средней аномалии позади спутника
+    // Точки хвоста — та же орбита, что и корпус спутника: шаг назад во времени через
+    // satellitePoint3 (наклонение + RAAN), а не старая формула, дававшая экваториальный тор.
     val pts = (0..n).map { i ->
-        val m = m0 - span * i / n
-        val r = spec.radius * (1.0 - spec.eccentricity * cos(m))
-        Vec3(earth.x + r * cos(m), earth.y + r * sin(m), earth.z + r * sin(inc) * sin(m + node))
+        val daysBack = days - spec.periodDays * (span * i / n) / (2.0 * PI)
+        satellitePoint3(spec, daysBack, earth)
     }
     val head = 0.6f * alpha * lineOpacity
     for (i in 0 until pts.size - 1) {
         val t = i.toFloat() / (pts.size - 1)
-        val na = project(pts[i], camera)
-        val nb = project(pts[i + 1], camera)
-        drawLine(
-            color.copy(alpha = head * (1f - 0.85f * t)),
-            Offset(cx + na.x.toFloat() * unit, cy - na.y.toFloat() * unit),
-            Offset(cx + nb.x.toFloat() * unit, cy - nb.y.toFloat() * unit),
-            0.8.dp.toPx(),
-        )
+        for ((va, vb) in clipSegmentByEarth(pts[i], pts[i + 1], camera, earth)) {
+            val na = project(va, camera)
+            val nb = project(vb, camera)
+            drawLine(
+                color.copy(alpha = head * (1f - 0.85f * t)),
+                Offset(cx + na.x.toFloat() * unit, cy - na.y.toFloat() * unit),
+                Offset(cx + nb.x.toFloat() * unit, cy - nb.y.toFloat() * unit),
+                0.8.dp.toPx(),
+            )
+        }
     }
 }
 

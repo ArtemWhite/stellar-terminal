@@ -152,7 +152,7 @@ class SatelliteTypesTest {
         for (s in DEFAULT_SATELLITE_TYPE_SETTINGS.values) {
             assertTrue(s.visible)
             assertEquals(Int.MAX_VALUE, s.count)
-            assertEquals(TrajectoryMode.FULL_ORBIT, s.trajectoryMode)
+            assertEquals(TrajectoryMode.SELECTED_ONLY, s.trajectoryMode)
         }
     }
 
@@ -161,7 +161,7 @@ class SatelliteTypesTest {
         val s = SatelliteTypeSettings()
         assertTrue(s.visible)
         assertEquals(Int.MAX_VALUE, s.count)
-        assertEquals(TrajectoryMode.FULL_ORBIT, s.trajectoryMode)
+        assertEquals(TrajectoryMode.SELECTED_ONLY, s.trajectoryMode)
         assertEquals(SatelliteTypeSettings.DEFAULT_TAIL_LENGTH, s.tailLength)
         assertEquals(SatelliteTypeSettings.DEFAULT_LINE_OPACITY, s.lineOpacity)
     }

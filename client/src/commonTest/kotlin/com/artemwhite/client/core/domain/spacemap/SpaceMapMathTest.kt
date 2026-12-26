@@ -181,7 +181,8 @@ class SpaceMapMathTest {
 
         // На «галактическом» масштабе — кроссфейд между слоями.
         val atGalaxy = buildMarkers(listOf(solar, star, nebula), 0.0, Camera(zoom = 0.5))
-        assertEquals(0.5, atGalaxy.first { it.objectId == "e" }.alpha, 1e-6)
+        // Солнце/планеты не гаснут ниже 0.6 (minAlphaForKind), звёзды кроссфейдятся до 0.5.
+        assertEquals(0.6, atGalaxy.first { it.objectId == "e" }.alpha, 1e-6)
         assertEquals(0.5, atGalaxy.first { it.objectId == "v" }.alpha, 1e-6)
 
         // На «вселенском» масштабе глубокое поле полностью видно.
@@ -196,6 +197,37 @@ class SpaceMapMathTest {
         // приподнимается до 0.95 и остаётся видимым.
         val markers = buildMarkers(listOf(star), days = 0.0, camera = Camera(zoom = 1.0), focusObjectId = "v")
         assertEquals(0.95, markers.first { it.objectId == "v" }.alpha, 1e-6)
+    }
+
+    @Test
+    fun solarBodiesNeverHiddenByZoom() {
+        // Регрессия «объекты исчезают в кластерах»: число видимых маркеров Солнца и планет
+        // инвариантно к зуму, и ни одно тело не гаснет ниже minAlphaForKind. Раньше на
+        // отдалении/приближении Солнце и планеты пропадали из-за субпиксельного отсечения.
+        for (zoom in listOf(1.0, 0.5, 0.35, 0.2, 2.0, 5.0)) {
+            val markers = buildMarkers(emptyList(), days = 0.0, camera = Camera(zoom = zoom))
+            val sun = markers.filter { it.kind == MarkerKind.SUN }
+            val planets = markers.filter { it.kind == MarkerKind.PLANET }
+            assertEquals(1, sun.size, "Солнце пропало при zoom $zoom")
+            assertEquals(8, planets.size, "Планеты пропали при zoom $zoom")
+            sun.forEach { assertTrue(it.alpha >= minAlphaForKind(MarkerKind.SUN), "Солнце гаснет при zoom $zoom: ${it.alpha}") }
+            planets.forEach { assertTrue(it.alpha >= minAlphaForKind(MarkerKind.PLANET), "Планета гаснет при zoom $zoom: ${it.alpha}") }
+        }
+    }
+
+    @Test
+    fun projectionIsFiniteAcrossZoomAndCamera() {
+        // Регрессия «объекты исчезают при ресайзе/зуме»: проекция всегда даёт конечные
+        // координаты (без NaN/Infinity) на всём диапазоне зума и поворотов камеры.
+        for (zoom in listOf(0.05, 0.2, 0.35, 1.0, 4.0, 10.0, 100.0)) {
+            for (yaw in listOf(0.0, 1.0, 6.0)) {
+                for (pitch in listOf(0.0, 0.5, 1.5)) {
+                    val camera = Camera(yaw = yaw, pitch = pitch, zoom = zoom, center = Vec3(0.0, 0.0, 0.0))
+                    val p = project(Vec3(0.0685, 0.0, 0.0), camera)
+                    assertTrue(p.x.isFinite() && p.y.isFinite() && p.depth.isFinite(), "не-конечная проекция при zoom $zoom")
+                }
+            }
+        }
     }
 
     @Test
@@ -368,6 +400,33 @@ class SpaceMapMathTest {
         val inBounds = grid.markersInBounds(0f, 0f, 100f, 100f)
         assertTrue(inBounds.any { it.objectId == "a" })
         assertTrue(inBounds.none { it.objectId == "b" })
+    }
+
+    // --- nearestHitMarker (hit-test по экрану) ---
+
+    @Test
+    fun nearestHitMarkerPicksClosestMarker() {
+        // unit = 100 px/норм.ед. → минимум попадания 10 px = 0.1 норм.ед.
+        val near = Marker("near", "n", 0.0, 0.0, 1.0, ObjectCategory.STAR, MarkerKind.STAR, 0.05, 1.0)
+        val far = Marker("far", "f", 0.3, 0.0, 1.0, ObjectCategory.STAR, MarkerKind.STAR, 0.05, 1.0)
+        assertEquals("near", nearestHitMarker(listOf(far, near), 0.02, 0.0, unit = 100f)?.objectId)
+    }
+
+    @Test
+    fun nearestHitMarkerEnforcesMinimumTenPixelRadius() {
+        // radius×1.5 ≈ 1.5 px — меньше минимума 10 px: точка всё равно кликабельна в 10 px.
+        val m = Marker("m", "m", 0.0, 0.0, 1.0, ObjectCategory.STAR, MarkerKind.STAR, 0.01, 1.0)
+        assertEquals("m", nearestHitMarker(listOf(m), 0.08, 0.0, unit = 100f)?.objectId) // 8 px — попал
+        assertNull(nearestHitMarker(listOf(m), 0.3, 0.0, unit = 100f)) // 30 px — мимо
+    }
+
+    @Test
+    fun nearestHitMarkerTiePrefersNearestToCamera() {
+        // Совпавшие по экрану маркеры: побеждает ближе к камере (больше depth), в любом порядке вставки.
+        val far = Marker("far", "f", 0.0, 0.0, 1.0, ObjectCategory.STAR, MarkerKind.STAR, 0.05, 1.0)
+        val near = Marker("near", "n", 0.0, 0.0, 5.0, ObjectCategory.STAR, MarkerKind.STAR, 0.05, 1.0)
+        assertEquals("near", nearestHitMarker(listOf(far, near), 0.0, 0.0, unit = 100f)?.objectId)
+        assertEquals("near", nearestHitMarker(listOf(near, far), 0.0, 0.0, unit = 100f)?.objectId)
     }
 
 }

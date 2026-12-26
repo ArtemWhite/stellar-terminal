@@ -4,6 +4,7 @@ import com.artemwhite.client.core.domain.model.ObjectCategory
 import com.artemwhite.client.core.domain.model.OrbitalElements as ModelOrbitalElements
 import com.artemwhite.client.core.domain.model.SpaceObject
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.acos
 import kotlin.math.cos
 import kotlin.math.floor
@@ -281,6 +282,13 @@ fun moonPoint3(days: Double, moonOrbit: OrbitalElements, parent: Vec3): Vec3 {
     return parent + Vec3(MOON_RING * cos(m), MOON_RING * sin(m), 0.0)
 }
 
+/** Точки каркасного кольца луны вокруг [center] радиуса [radius] (для отрисовки через drawRing). */
+fun moonRingPath(center: Vec3, radius: Double, segments: Int = 32): List<Vec3> =
+    (0 until segments).map { i ->
+        val m = 2.0 * PI * i / segments
+        Vec3(center.x + radius * cos(m), center.y + radius * sin(m), center.z)
+    }
+
 /**
  * Мировая траектория орбиты тела (для отрисовки каркасной окружности). Игнорирует
  * эксцентриситет (схематичная карта) — круг радиуса [radialScale] в плоскости эклиптики,
@@ -351,7 +359,8 @@ fun satelliteOrbitSpecFor(obj: SpaceObject, orbitShellBase: Double = ORBIT_SHELL
             simulated = false,
         )
     }
-    val k = ORBIT_SHELL_K_MIN + (ORBIT_SHELL_K_MAX - ORBIT_SHELL_K_MIN) * hash01("${obj.id}:alt")
+    val kMax = if (obj.spaceObjectType() == SpaceObjectType.GEO) ORBIT_SHELL_K_GEO else ORBIT_SHELL_K_MAX
+    val k = ORBIT_SHELL_K_MIN + (kMax - ORBIT_SHELL_K_MIN) * hash01("${obj.id}:alt")
     return SatelliteOrbitSpec(
         radius = EARTH_RADIUS * orbitShellBase * k,
         inclinationDeg = hash01("${obj.id}:inc") * 40.0,
@@ -368,7 +377,9 @@ fun satelliteOrbitSpecFor(obj: SpaceObject, orbitShellBase: Double = ORBIT_SHELL
  *  не сливались в одну плоскость. */
 private fun deterministicInclinationDeg(obj: SpaceObject): Double {
     val base = when (obj.spaceObjectType()) {
-        SpaceObjectType.GEO -> 0.0      // геостационар — экваториальная орбита
+        SpaceObjectType.GEO -> 45.0     // GEO без реального наклонения: разносим в объёмный
+                                        // пояс (а не один экваториальный тор), чтобы читались
+                                        // отдельные плоскости GEO-спутников
         SpaceObjectType.GNSS -> 55.0    // GPS/ГЛОНАСС/Galileo/BeiDou — ~55°
         SpaceObjectType.STATION -> 51.6 // МКС — 51.6°
         SpaceObjectType.WEATHER -> 98.0 // полярные/солнечно-синхронные
@@ -379,23 +390,44 @@ private fun deterministicInclinationDeg(obj: SpaceObject): Double {
     return (base + (hash01("${obj.id}:inc") - 0.5) * 20.0).coerceIn(0.0, 180.0)
 }
 
-/** Позиция спутника Земли — по [SatelliteOrbitSpec]; наклонение даёт вертикальную составляющую. */
+/** Позиция спутника Земли — по [SatelliteOrbitSpec]. Наклонение и восходящий узел (RAAN)
+ *  поворачивают орбитальную плоскость, поэтому при разбросе inc/node орбиты образуют
+ *  сферическую оболочку, а не сливаются в экваториальный тор. */
 fun satellitePoint3(spec: SatelliteOrbitSpec, days: Double, earth: Vec3): Vec3 {
     val m = spec.phaseRad + 2.0 * PI * (days / spec.periodDays)
     val r = spec.radius * (1.0 - spec.eccentricity * cos(m))
     val inc = spec.inclinationDeg * PI / 180.0
     val node = spec.nodeDeg * PI / 180.0
-    return earth + Vec3(r * cos(m), r * sin(m), r * sin(inc) * sin(m + node))
+    val cosM = cos(m)
+    val sinM = sin(m)
+    val cosInc = cos(inc)
+    val sinInc = sin(inc)
+    val cosNode = cos(node)
+    val sinNode = sin(node)
+    val x = r * (cosM * cosNode - sinM * cosInc * sinNode)
+    val y = r * (cosM * sinNode + sinM * cosInc * cosNode)
+    val z = r * (sinM * sinInc)
+    return earth + Vec3(x, y, z)
 }
 
-/** Траектория орбиты спутника вокруг Земли (каркасное кольцо), с наклонением. */
+/** Траектория орбиты спутника вокруг Земли (каркасное кольцо), повёрнутая наклонением и RAAN. */
 fun satelliteOrbitPath3(spec: SatelliteOrbitSpec, earth: Vec3, segments: Int = 48): List<Vec3> {
     val inc = spec.inclinationDeg * PI / 180.0
     val node = spec.nodeDeg * PI / 180.0
+    val cosInc = cos(inc)
+    val sinInc = sin(inc)
+    val cosNode = cos(node)
+    val sinNode = sin(node)
     return (0 until segments).map { i ->
         val m = 2.0 * PI * i / segments
         val r = spec.radius * (1.0 - spec.eccentricity * cos(m))
-        Vec3(earth.x + r * cos(m), earth.y + r * sin(m), earth.z + r * sin(inc) * sin(m + node))
+        val cosM = cos(m)
+        val sinM = sin(m)
+        Vec3(
+            earth.x + r * (cosM * cosNode - sinM * cosInc * sinNode),
+            earth.y + r * (cosM * sinNode + sinM * cosInc * cosNode),
+            earth.z + r * (sinM * sinInc),
+        )
     }
 }
 
@@ -611,6 +643,44 @@ class ScreenGrid(private val cellSize: Float) {
 /** Ячейка экранного грида: целочисленные координаты (col, row) и маркеры внутри. */
 data class GridCell(val col: Int, val row: Int, val markers: List<Marker>)
 
+/** Минимальный радиус попадания по маркеру (пиксели) — мелкие точки остаются
+ *  кликабельными на любом зуме и размере окна. */
+const val MIN_HIT_RADIUS_PX: Float = 10f
+
+/** Допуск «ничьей» по расстоянию в hit-test'е (пиксели): маркеры, отстоящие друг от друга
+ *  не более чем на эту величину, считаются совпавшими по экрану, и тогда побеждает
+ *  ближе к камере (больше [Marker.depth]). */
+const val HIT_TIE_PX: Float = 2f
+
+/**
+ * Выбирает маркер под точкой ([nx], [ny]) в нормализованных экранных координатах
+ * (0 в центре холста, 1 на ближней кромке). Радиус попадания = max(radius × 1.5,
+ * [MIN_HIT_RADIUS_PX] / [unit]) — не меньше 10 px. Среди попавших побеждает ближайший по
+ * экрану; при почти равном расстоянии — ближе к камере (больше depth).
+ */
+fun nearestHitMarker(candidates: List<Marker>, nx: Double, ny: Double, unit: Float): Marker? {
+    if (unit <= 0f) return null
+    val minHit = MIN_HIT_RADIUS_PX.toDouble() / unit
+    val tieEps = HIT_TIE_PX.toDouble() / unit
+    var best: Marker? = null
+    var bestDist = Double.MAX_VALUE
+    var bestDepth = Double.NEGATIVE_INFINITY
+    for (m in candidates) {
+        val dx = m.x - nx
+        val dy = m.y - ny
+        val d = sqrt(dx * dx + dy * dy)
+        val hit = max(m.radius * 1.5, minHit)
+        if (d >= hit) continue
+        // Ближайший маркер; при совпадении по экрану — ближе к камере (depth больше).
+        if (d < bestDist - tieEps || (abs(d - bestDist) <= tieEps && m.depth > bestDepth)) {
+            best = m
+            bestDist = d
+            bestDepth = m.depth
+        }
+    }
+    return best
+}
+
 /**
  * Прозрачность слоя в зависимости от уровня масштаба (0 = Солнечная система, 1 = Галактика,
  * 2 = Вселенная). Глубокое поле (звёзды/экзопланеты/туманности/галактики) проявляется при
@@ -633,6 +703,13 @@ fun kindDetail(kind: MarkerKind, zoom: Double): Double = when (kind) {
     MarkerKind.MOON, MarkerKind.SATELLITE ->
         0.35 + 0.65 * ((zoom - 1.0) / 1.0).coerceIn(0.0, 1.0)
     else -> 1.0
+}
+
+/** Минимальная итоговая прозрачность маркера по типу: Солнце и планеты не гаснут при
+ *  отдалении (кроссфейд слоёв не прячет их целиком), остальные типы могут гаснуть до 0. */
+fun minAlphaForKind(kind: MarkerKind): Double = when (kind) {
+    MarkerKind.SUN, MarkerKind.PLANET -> 0.6
+    else -> 0.0
 }
 
 private fun kindFor(category: ObjectCategory): MarkerKind = when (category) {
@@ -835,7 +912,8 @@ fun buildMarkers(
     return markers.map { m ->
         val w = m.objectId?.let { world[it] } ?: Vec3(0.0, 0.0, 0.0)
         val np = project(w, camera)
-        val a = layerAlpha(m.kind, level.toFloat()) * kindDetail(m.kind, camera.zoom) * m.reveal * m.brightness
+        val a = (layerAlpha(m.kind, level.toFloat()) * kindDetail(m.kind, camera.zoom) * m.reveal * m.brightness)
+            .coerceAtLeast(minAlphaForKind(m.kind))
         val boosted = if (m.objectId == focusObjectId) max(a, 0.95) else a
         m.copy(x = np.x, y = np.y, depth = np.depth, alpha = boosted)
     }

@@ -19,7 +19,6 @@ import com.artemwhite.client.core.application.session.SessionManager
 import com.artemwhite.client.testutil.FakeTokenStorage
 import com.artemwhite.client.testutil.respondJson
 import com.artemwhite.client.testutil.samplePassPrediction
-import com.artemwhite.client.testutil.samplePosition
 import com.artemwhite.client.testutil.sampleSpaceObject
 import com.artemwhite.client.testutil.testJson
 import com.artemwhite.client.testutil.testMockEngine
@@ -68,12 +67,11 @@ class ObjectDetailViewModelTest {
     }
 
     @Test
-    fun loadPopulatesObjectPositionPassesAndNasa() = runTest(mainDispatcher) {
+    fun loadPopulatesObjectPassesAndNasa() = runTest(mainDispatcher) {
         val obj = sampleSpaceObject(id = "1", name = "ISS")
         val apiEngine = testMockEngine(mainDispatcher) { request ->
             val path = request.url.encodedPath
             when {
-                path.endsWith("/position") -> respondJson(testJson.encodeToString(samplePosition().toDto()))
                 path.endsWith("/passes") -> respondJson(testJson.encodeToString(listOf(samplePassPrediction().toDto())))
                 else -> respondJson(testJson.encodeToString(obj.toDto()))
             }
@@ -92,7 +90,6 @@ class ObjectDetailViewModelTest {
         advanceUntilIdle()
 
         assertEquals(UiState.Success(obj), viewModel.objectState.value)
-        assertEquals(UiState.Success(samplePosition()), viewModel.positionState.value)
         assertEquals(UiState.Success(listOf(samplePassPrediction())), viewModel.passesState.value)
         assertEquals("https://e.com/iss~thumb.jpg", assertIs<UiState.Success<NasaImage>>(viewModel.nasaState.value).data.imageUrl)
     }

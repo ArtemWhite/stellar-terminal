@@ -17,7 +17,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -32,9 +31,8 @@ import com.artemwhite.client.adapters.driving.ui.components.HudPanel
 import com.artemwhite.client.adapters.driving.ui.components.LoadingPanel
 import com.artemwhite.client.adapters.driving.ui.components.SpaceMap
 import com.artemwhite.client.adapters.driving.ui.map.MapViewModel
-import com.artemwhite.client.adapters.driving.ui.theme.GitSBg
-import com.artemwhite.client.adapters.driving.ui.theme.GitSBgDeep
 import com.artemwhite.client.adapters.driving.ui.theme.GitSTextDim
+import com.artemwhite.client.adapters.driving.ui.theme.MapBackground
 
 /** Экран карты: псевдо-3D «SENTRY» — Солнечная система → Галактика → Вселенная.
  *  [localEarth] — локальная карта Земли: та же схема отображения, но с центром на Земле
@@ -58,7 +56,7 @@ fun MapScreen(
     Column(
         Modifier
             .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(GitSBg, GitSBgDeep))),
+            .background(MapBackground),
     ) {
         HudPanel(modifier = Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {

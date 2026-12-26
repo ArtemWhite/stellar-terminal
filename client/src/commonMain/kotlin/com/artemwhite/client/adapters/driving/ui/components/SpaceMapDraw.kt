@@ -27,19 +27,21 @@ import com.artemwhite.client.core.domain.spacemap.gridCellSize
 import com.artemwhite.client.core.domain.spacemap.includedByFraction
 import com.artemwhite.client.core.domain.spacemap.layerAlpha
 import com.artemwhite.client.core.domain.spacemap.levelForZoom
+import com.artemwhite.client.core.domain.spacemap.nearestHitMarker
 import com.artemwhite.client.core.domain.model.ObjectCategory
 import com.artemwhite.client.core.domain.model.ObjectStatus
 import com.artemwhite.client.core.domain.model.SpaceObject
-import com.artemwhite.client.core.domain.settings.BackgroundEffects
 import com.artemwhite.client.core.domain.spacemap.objectWorldPosition
 import com.artemwhite.client.core.domain.spacemap.orbitPathWorld3
 import com.artemwhite.client.core.domain.spacemap.ORBIT_SHELL_BASE
-import com.artemwhite.client.core.domain.spacemap.satelliteOrbitMaxRadius
 import com.artemwhite.client.core.domain.satellite.SatelliteTypeSettings
 import com.artemwhite.client.core.domain.satellite.SpaceObjectType
 import com.artemwhite.client.core.domain.satellite.TrajectoryMode
 import com.artemwhite.client.core.domain.spacemap.proceduralUniverseMarkers
 import com.artemwhite.client.core.domain.spacemap.project
+import com.artemwhite.client.core.domain.spacemap.clipSegmentByEarth
+import com.artemwhite.client.core.domain.spacemap.moonRingPath
+import com.artemwhite.client.core.domain.spacemap.pointOccludedByEarth
 import com.artemwhite.client.core.domain.spacemap.rotate
 import com.artemwhite.client.core.domain.spacemap.satelliteOrbitPath3
 import com.artemwhite.client.core.domain.spacemap.satelliteOrbitSpecFor
@@ -47,7 +49,6 @@ import com.artemwhite.client.core.domain.spacemap.solarBodyFor
 import com.artemwhite.client.core.domain.satellite.spaceObjectType
 import com.artemwhite.client.core.domain.spacemap.toMath
 import com.artemwhite.client.adapters.driving.ui.common.color
-import com.artemwhite.client.adapters.driving.ui.theme.EvaBackground
 import com.artemwhite.client.adapters.driving.ui.theme.EvaBrown
 import com.artemwhite.client.adapters.driving.ui.theme.EvaCyan
 import com.artemwhite.client.adapters.driving.ui.theme.EvaDanger
@@ -55,17 +56,14 @@ import com.artemwhite.client.adapters.driving.ui.theme.EvaSecondary
 import com.artemwhite.client.adapters.driving.ui.theme.EvaText
 import com.artemwhite.client.adapters.driving.ui.theme.EvaTextDim
 import com.artemwhite.client.adapters.driving.ui.theme.GitSCyan
+import com.artemwhite.client.adapters.driving.ui.theme.MapBackground
 import com.artemwhite.client.adapters.driving.ui.theme.SentryGrid
 import com.artemwhite.client.adapters.driving.ui.theme.SentryOrbit
 import com.artemwhite.client.adapters.driving.ui.theme.SentrySunCore
 import com.artemwhite.client.adapters.driving.ui.theme.SentrySunHalo
 import com.artemwhite.client.adapters.driving.ui.theme.SentryTrajectory
-import com.artemwhite.client.adapters.driving.ui.theme.SentryVignette
-import kotlin.math.PI
-import kotlin.math.cos
-import kotlin.math.max
+import kotlin.math.floor
 import kotlin.math.min
-import kotlin.math.sin
 import kotlin.math.sqrt
 
 /** Определяет, по какому объекту каталога пришёлся тап (ближайший видимый маркер). */
@@ -93,6 +91,10 @@ internal fun hitObjectId(
     // Спроецированные маркеры раскладываем по экранному гриду и проверяем только
     // соседние с тапом ячейки — вместо линейного скана всего списка.
     val grid = ScreenGrid(gridCellSize(width, height))
+    // Заслонённые Землёй спутники не кликабельны (локальная карта Земли): те же пороги
+    // earthDepth/earthScreenR, что и при отрисовке роя.
+    val earthP = if (showAllSatellites) project(earthWorld(objects, days), camera) else null
+    val earthScreenR = EARTH_RADIUS * camera.zoom
     for (m in buildMarkers(
         objects,
         days,
@@ -105,22 +107,21 @@ internal fun hitObjectId(
         orbitShellBase = orbitShellBase,
     )) {
         if (m.objectId == null || m.alpha < 0.3) continue
+        if (earthP != null) {
+            val ddx = m.x - earthP.x
+            val ddy = m.y - earthP.y
+            if (pointOccludedByEarth(m.depth, earthP.depth, sqrt(ddx * ddx + ddy * ddy), earthScreenR)) continue
+        }
         grid.insert(cx + m.x.toFloat() * unit, cy - m.y.toFloat() * unit, m)
     }
 
-    var bestId: String? = null
-    var bestDist = Double.MAX_VALUE
-    for (m in grid.markersNear(offset.x, offset.y, cellRadius = 1)) {
-        val dx = m.x - nx
-        val dy = m.y - ny
-        val d = sqrt(dx * dx + dy * dy)
-        val hit = max(m.radius * 1.5, 0.04)
-        if (d < hit && d < bestDist) {
-            bestId = m.objectId
-            bestDist = d
-        }
-    }
-    return bestId
+    val hit = nearestHitMarker(
+        grid.markersNear(offset.x, offset.y, cellRadius = 1),
+        nx.toDouble(),
+        ny.toDouble(),
+        unit,
+    )
+    return hit?.objectId
 }
 
 /** Минимальный экранный радиус «диска Земли» для тапа/ховера (пиксели). */
@@ -156,13 +157,23 @@ internal fun DrawScope.drawSpaceMap(
     orbitShellBase: Double = ORBIT_SHELL_BASE,
     reveal: Float = 1f,
     earthHover: Boolean = false,
-    backgroundEffects: BackgroundEffects = BackgroundEffects.FULL,
-    bgTime: Float = 0f,
-    glyphAtlas: GlyphAtlas,
-    matrixRain: MatrixRain,
+    hoveredSatId: String? = null,
+    labelFade: Map<String, Float> = emptyMap(),
+    labelTargetsOut: MutableSet<String>? = null,
     textMeasurer: TextMeasurer,
     labelStyle: TextStyle,
 ) {
+    // ПРИЧИНА ИСЧЕЗНОВЕНИЯ ОБЪЕКТОВ (исправлено в этой функции):
+    // раньше маркеры пропадали в кластерах из-за трёх наложенных механизмов:
+    // (а) коллапс плотных ячеек грида в один сгусток
+    //     — при большом числе тел они схлопывались в одну точку;
+    // (б) субпиксельное отсечение `if (rawR < 1f && !significant) continue` — при
+    //     уменьшении окна (или масштаба) rawR падал ниже 1 px и «незначимые» объекты
+    //     выбрасывались целиком;
+    // (в) масштабирование свечения единицей размера `unit` — глоу схлопывался/раздувался
+    //     вместе с окном и зумом. Теперь маркеры рисуются индивидуально, всегда видны
+    //     (мин. 2 px), свечение имеет постоянный пиксельный радиус, а Солнце/планеты
+    //     не гаснут ниже alpha 0.6 (см. minAlphaForKind).
     val cx = size.width / 2f
     val cy = size.height / 2f
     val unit = min(size.width, size.height) / 2f
@@ -170,13 +181,13 @@ internal fun DrawScope.drawSpaceMap(
     // (траектории, маркеры, статус-фильтр, родительские планеты лун) вместо O(n²)-сканов.
     val index = SpaceObjectIndex.of(objects)
 
-    // 1–4) Фон. Локальная карта Земли рисует динамический фон «Матрица» (планеты, дождь,
-    // глитчи, сканлайны) вместо звёздной пыли/сетки/виньетки глобальной карты.
+    // 1–4) Фон. Локальная карта Земли — чистый тёмно-синий фон без пятен/градиентов;
+    // динамический фон «Матрица» перенесён на экраны списков, на картах его нет.
     if (showAllSatellites) {
-        drawMatrixBackdrop(bgTime, backgroundEffects, glyphAtlas, matrixRain)
+        drawRect(MapBackground)
     } else {
         // 1) Фон.
-        drawRect(EvaBackground)
+        drawRect(MapBackground)
 
         // 2) Звёздная пыль с параллаксом (вращается вместе с камерой).
         for (i in 0 until 120) {
@@ -207,15 +218,6 @@ internal fun DrawScope.drawSpaceMap(
             drawLine(gridColor, Offset(0f, gy), Offset(size.width, gy), 1.dp.toPx())
             gy += gridStep
         }
-
-        // 4) Виньетка (затемнение краёв).
-        drawRect(
-            brush = Brush.radialGradient(
-                colors = listOf(Color.Transparent, SentryVignette.copy(alpha = 0.75f)),
-                center = Offset(cx, cy),
-                radius = max(size.width, size.height) * 0.75f,
-            ),
-        )
     }
 
     val level = levelForZoom(camera.zoom)
@@ -226,7 +228,6 @@ internal fun DrawScope.drawSpaceMap(
     if (showAllSatellites) {
         val earthPos = earthWorld(objects, days, index)
         drawLocalEarthWireframe(earthPos, camera, CoastlinesData.rings, cx, cy, unit, reveal)
-        drawOrbitShell(earthPos, satelliteOrbitMaxRadius(orbitShellBase), camera, cx, cy, unit, reveal)
     }
 
     // 5) Траектории выбранных типов тел (число ограничено траекторией пользователя).
@@ -268,7 +269,7 @@ internal fun DrawScope.drawSpaceMap(
                 if (!includedByFraction(obj, objectFractions, focusObjectId)) continue
                 val parent = obj.parentObjectId?.let { pid -> index.byId[pid] }
                 val parentPos = parent?.let { objectWorldPosition(it, objects, days, index) } ?: earthPos
-                drawRing3(parentPos, MOON_RING, camera, EvaCyan, 0.4f * solarAlpha, cx, cy, unit)
+                drawRing(moonRingPath(parentPos, MOON_RING), camera, EvaCyan, 0.4f * solarAlpha, 1.dp.toPx(), cx, cy, unit)
                 drawn++
             }
         }
@@ -308,12 +309,17 @@ internal fun DrawScope.drawSpaceMap(
         when (sel?.category) {
             ObjectCategory.PLANET, ObjectCategory.ASTEROID, ObjectCategory.COMET ->
                 orbit?.let { drawRing(orbitPathWorld3(it), camera, EvaDanger, 0.95f, 2.5.dp.toPx(), cx, cy, unit) }
-            ObjectCategory.SATELLITE ->
-                drawRing(satelliteOrbitPath3(satelliteOrbitSpecFor(sel, orbitShellBase), earthWorld(objects, days, index)), camera, EvaDanger, 0.95f, 2.dp.toPx(), cx, cy, unit)
+            ObjectCategory.SATELLITE -> {
+                val selEarth = earthWorld(objects, days, index)
+                drawRingClipped(
+                    satelliteOrbitPath3(satelliteOrbitSpecFor(sel, orbitShellBase), selEarth),
+                    camera, selEarth, EvaDanger, 0.95f, 2.dp.toPx(), cx, cy, unit,
+                )
+            }
             ObjectCategory.MOON -> {
                 val parent = sel.parentObjectId?.let { pid -> index.byId[pid] }
                 val parentPos = parent?.let { objectWorldPosition(it, objects, days, index) } ?: earthWorld(objects, days, index)
-                drawRing3(parentPos, MOON_RING, camera, EvaDanger, 0.95f, cx, cy, unit)
+                drawRing(moonRingPath(parentPos, MOON_RING), camera, EvaDanger, 0.95f, 2.dp.toPx(), cx, cy, unit)
             }
             else -> {}
         }
@@ -346,16 +352,11 @@ internal fun DrawScope.drawSpaceMap(
         }
     }
 
-    // 6) Маркеры (от дальних к ближним), с LOD-отсечением и экранным гридом.
+    // 6) Маркеры (от дальних к ближним), с экранным гридом.
     val cellSize = gridCellSize(size.width, size.height)
     val grid = ScreenGrid(cellSize)
     // Запас вокруг холста, чтобы свечение маркеров у края не обрезалось резко.
     val margin = cellSize * 2f
-    // На локальной карте Земли саму Землю рисует drawLocalEarthWireframe (континенты, сетка,
-    // атмосфера), поэтому её планетный маркер не дублируем — иначе он перекрывает детали.
-    val earthMarkerId = if (showAllSatellites) {
-        (index.bySourceOrName["HORIZONS:399"] ?: index.bySourceOrName["Земля"])?.id ?: "HORIZONS:399"
-    } else null
     // Спутники собираем отдельно — рой рисуется батч-проходом, а не индивидуальными
     // квадратами (старый код удалён). Прочие маркеры — в экранный грид.
     val satellites = mutableListOf<Marker>()
@@ -373,7 +374,12 @@ internal fun DrawScope.drawSpaceMap(
         orbitShellBase,
     )) {
         if (m.alpha <= 0.02) continue
-        if (showAllSatellites && m.objectId == earthMarkerId) continue
+        if (showAllSatellites) {
+            // Локальная карта Земли: рисуем только спутники/станции; Солнце, планеты, Луну,
+            // астероиды, кометы и дальнее поле подавляем в слое видимости (не удаляя данные).
+            if (m.kind == MarkerKind.SATELLITE) satellites.add(m)
+            continue
+        }
         if (m.kind == MarkerKind.SATELLITE) {
             satellites.add(m)
         } else {
@@ -381,43 +387,32 @@ internal fun DrawScope.drawSpaceMap(
         }
     }
 
-    val drawItems = mutableListOf<DrawItem>()
+    // Простой индивидуальный рендер: грид используется ТОЛЬКО для отсечения ячеек за
+    // холстом (cellsInBounds), без кластерного схлопывания и субпиксельного отсечения.
+    val markersToDraw = mutableListOf<Marker>()
     for (cell in grid.cellsInBounds(-margin, -margin, size.width + margin, size.height + margin)) {
-        val visible = cell.markers.filter { markerVisibleByFilter(it, index, filterStatus, filterCategories) }
-        if (visible.isEmpty()) continue
-        val hasFocus = visible.any { it.objectId == selectedId || it.objectId == focusObjectId }
-        if (visible.size > CLUSTER_THRESHOLD && !hasFocus) {
-            // Плотный кластер: один сгусток вместо тысяч перекрывающихся кругов.
-            drawItems.add(DrawItem.Cluster((cell.col + 0.5f) * cellSize, (cell.row + 0.5f) * cellSize, visible))
-        } else {
-            for (m in visible) {
-                val px = cx + m.x.toFloat() * unit
-                val py = cy - m.y.toFloat() * unit
-                // Луны и спутники живут на тесных кольцах вокруг родителя: при отдалении
-                // (zoom < 1) их экранный радиус должен сжиматься вместе со сценой, иначе
-                // они слипаются в плотный ком у центра экрана. Прочие типы (в т.ч. глубокое
-                // поле) сохраняют постоянный читаемый размер, как «булавки» на карте.
-                val radiusScale = when (m.kind) {
-                    MarkerKind.MOON, MarkerKind.SATELLITE -> min(camera.zoom, 1.0)
-                    else -> 1.0
-                }
-                val rawR = (m.radius * radiusScale).toFloat() * unit
-                // LOD: субпиксельные маркеры не рисуем (кроме значимых — фокус/выделение/Солнце/планеты).
-                val significant = m.objectId == selectedId || m.objectId == focusObjectId ||
-                    m.kind == MarkerKind.SUN || m.kind == MarkerKind.PLANET
-                if (rawR < 1f && !significant) continue
-                drawItems.add(DrawItem.Single(m, px, py, rawR.coerceAtLeast(2f)))
-            }
+        for (m in cell.markers) {
+            if (markerVisibleByFilter(m, index, filterStatus, filterCategories)) markersToDraw.add(m)
         }
     }
+    markersToDraw.sortBy { it.depth }
 
-    drawItems.sortBy { it.depth }
-    for (item in drawItems) {
-        when (item) {
-            is DrawItem.Single -> drawMarker(item.m, item.px, item.py, item.baseR, pulse, selectedId, focusObjectId, filterCategories, textMeasurer, labelStyle)
-            is DrawItem.Cluster -> drawClusterDot(item.markers, item.px, item.py)
-        }
+    // Антиперекрытие подписей: подпись занимает свои ячейки грида; если они уже заняты
+    // другой подписью — подпись пропускается (плавный фейд в SpaceMap.kt уводит её к 0).
+    val claimedLabelCells = HashSet<Long>()
+    val visibleLabelIds = mutableSetOf<String>()
+    for (m in markersToDraw) {
+        val px = cx + m.x.toFloat() * unit
+        val py = cy - m.y.toFloat() * unit
+        // Всегда рисуем: минимальный читаемый размер 2 px, без сжатия по зуму и без
+        // субпиксельного отсечения (см. комментарий-причину в начале функции).
+        val baseR = (m.radius.toFloat() * unit).coerceAtLeast(2f)
+        drawMarker(
+            m, px, py, baseR, pulse, selectedId, focusObjectId, filterCategories,
+            claimedLabelCells, cellSize, labelFade, visibleLabelIds, textMeasurer, labelStyle,
+        )
     }
+    labelTargetsOut?.let { out -> out.clear(); out.addAll(visibleLabelIds) }
 
     // Рой спутников — отдельным батч-проходом поверх маркеров (станции сверху).
     if (satellites.isNotEmpty()) {
@@ -435,6 +430,7 @@ internal fun DrawScope.drawSpaceMap(
             filterCategories = filterCategories,
             selectedId = selectedId,
             focusObjectId = focusObjectId,
+            hoveredSatId = hoveredSatId,
             textMeasurer = textMeasurer,
             labelStyle = labelStyle,
         )
@@ -461,21 +457,11 @@ internal fun DrawScope.drawSpaceMap(
     }
 }
 
-/** Порог числа маркеров в ячейке грида, при котором кластер схлопывается в сгусток. */
-private const val CLUSTER_THRESHOLD = 48
+/** Постоянный пиксельный радиус глоу планет/тел (не зависит от окна/зума). */
+private const val PLANET_HALO_PX = 8f
 
-/** Элемент отрисовки: одиночный маркер или сгусток плотного кластера. */
-private sealed class DrawItem {
-    abstract val depth: Double
-
-    data class Single(val m: Marker, val px: Float, val py: Float, val baseR: Float) : DrawItem() {
-        override val depth: Double get() = m.depth
-    }
-
-    data class Cluster(val px: Float, val py: Float, val markers: List<Marker>) : DrawItem() {
-        override val depth: Double get() = markers.map { it.depth }.average()
-    }
-}
+/** Постоянный пиксельный радиус радиального глоу Солнца (не зависит от окна/зума). */
+private const val SUN_HALO_PX = 22f
 
 /** Фильтр отображения (статус + категории) для маркера; статус берётся из индекса за O(1). */
 internal fun markerVisibleByFilter(
@@ -503,6 +489,10 @@ private fun DrawScope.drawMarker(
     selectedId: String?,
     focusObjectId: String?,
     filterCategories: Set<ObjectCategory>,
+    claimedLabelCells: MutableSet<Long>,
+    cellSize: Float,
+    labelFade: Map<String, Float>,
+    visibleLabelIds: MutableSet<String>?,
     textMeasurer: TextMeasurer,
     labelStyle: TextStyle,
 ) {
@@ -514,19 +504,19 @@ private fun DrawScope.drawMarker(
     if (gray) {
         drawCircle(color.copy(alpha = 0.4f * a), radius = baseR, center = Offset(px, py))
     } else if (m.kind == MarkerKind.SUN) {
-        // Солнце — радиальное свечение.
+        // Солнце — радиальное свечение постоянного пиксельного радиуса.
         drawCircle(
             brush = Brush.radialGradient(
                 colors = listOf(SentrySunCore.copy(alpha = 0.9f * a), SentrySunHalo.copy(alpha = 0.28f * a), Color.Transparent),
                 center = Offset(px, py),
-                radius = baseR * 7f,
+                radius = SUN_HALO_PX,
             ),
-            radius = baseR * 7f,
+            radius = SUN_HALO_PX,
             center = Offset(px, py),
         )
         drawCircle(SentrySunCore.copy(alpha = a), radius = baseR, center = Offset(px, py))
     } else {
-        drawCircle(color.copy(alpha = 0.12f * a), radius = baseR * 3f, center = Offset(px, py))
+        drawCircle(color.copy(alpha = 0.12f * a), radius = PLANET_HALO_PX, center = Offset(px, py))
         drawCircle(color.copy(alpha = a), radius = baseR, center = Offset(px, py))
         if (m.kind == MarkerKind.PLANET || m.kind == MarkerKind.MOON) {
             drawCircle(color.copy(alpha = 0.7f * a), radius = baseR * 1.7f, center = Offset(px, py), style = Stroke(1.dp.toPx()))
@@ -538,8 +528,9 @@ private fun DrawScope.drawMarker(
         drawReticle(px, py, baseR, pulse)
     }
 
-    // Подписи — только у значимых тел и выбранного (антиперекрытие).
-    if (m.label.isNotBlank() && m.alpha >= 0.4 && shouldLabel(m, selectedId, focusObjectId)) {
+    // Подписи — только у значимых тел и выбранного; видимость решает антиперекрытие по
+    // экранному гриду (без порога alpha/зума — вместо мгновенного «попа» плавный фейд).
+    if (m.label.isNotBlank() && shouldLabel(m, selectedId, focusObjectId)) {
         val labelColor = if (m.objectId == selectedId || m.objectId == focusObjectId) EvaDanger else color.copy(alpha = a)
         val labelX = px + baseR + 4f
         val labelY = py - labelStyle.fontSize.value / 2f
@@ -548,33 +539,40 @@ private fun DrawScope.drawMarker(
         // холста и получает отрицательную max-ширину/высоту. Такие подписи всё равно
         // не видны — пропускаем их.
         if (labelX < size.width && labelY < size.height) {
-            drawText(
-                textMeasurer = textMeasurer,
-                text = m.label,
-                topLeft = Offset(labelX, labelY),
-                style = labelStyle.copy(color = labelColor),
-            )
+            val layout = textMeasurer.measure(m.label, labelStyle)
+            val w = layout.size.width.toFloat()
+            val h = layout.size.height.toFloat()
+            val keys = labelCellKeys(labelX, labelY, w, h, cellSize)
+            // Ячейка уже занята другой подписью — пропускаем (фейд уводит подпись к 0).
+            if (keys.none { it in claimedLabelCells }) {
+                keys.forEach { claimedLabelCells.add(it) }
+                m.objectId?.let { visibleLabelIds?.add(it) }
+                val fade = labelFade[m.objectId ?: ""] ?: 1f
+                drawText(
+                    textMeasurer = textMeasurer,
+                    text = m.label,
+                    topLeft = Offset(labelX, labelY),
+                    style = labelStyle.copy(color = labelColor.copy(alpha = labelColor.alpha * fade)),
+                )
+            }
         }
     }
 }
 
-/** Сгусток плотного кластера: один яркий маркер вместо тысяч перекрывающихся кругов. */
-private fun DrawScope.drawClusterDot(markers: List<Marker>, px: Float, py: Float) {
-    if (markers.isEmpty()) return
-    val color = markers.mapNotNull { it.spaceType }.groupBy { it }.maxByOrNull { it.value.size }?.key?.color()
-        ?: markers.groupBy { it.category }.maxByOrNull { it.value.size }?.key?.color()
-        ?: return
-    val a = markers.maxOf { it.alpha.toFloat() }.coerceIn(0f, 1f)
-    drawCircle(
-        brush = Brush.radialGradient(
-            colors = listOf(color.copy(alpha = 0.4f * a), color.copy(alpha = 0f)),
-            center = Offset(px, py),
-            radius = 12f,
-        ),
-        radius = 12f,
-        center = Offset(px, py),
-    )
-    drawCircle(color.copy(alpha = a), radius = 3f, center = Offset(px, py))
+/** Ключи ячеек грида, занимаемых подписью в прямоугольнике (x,y,w,h), для антиперекрытия. */
+private fun labelCellKeys(x: Float, y: Float, w: Float, h: Float, cellSize: Float): List<Long> {
+    if (cellSize <= 0f) return emptyList()
+    val c0 = floor(x / cellSize).toInt()
+    val c1 = floor((x + w) / cellSize).toInt()
+    val r0 = floor(y / cellSize).toInt()
+    val r1 = floor((y + h) / cellSize).toInt()
+    val out = mutableListOf<Long>()
+    for (c in c0..c1) {
+        for (r in r0..r1) {
+            out.add((c.toLong() shl 32) or (r.toLong() and 0xFFFFFFFFL))
+        }
+    }
+    return out
 }
 
 internal fun DrawScope.drawRing(
@@ -602,26 +600,33 @@ internal fun DrawScope.drawRing(
     }
 }
 
-internal fun DrawScope.drawRing3(
-    centerWorld: Vec3,
-    radius: Double,
+/** Кольцо (точки в мировых координатах), обрезанное непрозрачным диском Земли: рисуем
+ *  только видимые под-отрезки — часть орбиты позади Земли не просвечивает сквозь тело. */
+internal fun DrawScope.drawRingClipped(
+    pts: List<Vec3>,
     camera: Camera,
+    earth: Vec3,
     color: Color,
     alpha: Float,
+    strokeWidth: Float,
     cx: Float,
     cy: Float,
     unit: Float,
-    strokeWidth: Float = 1.dp.toPx(),
 ) {
-    val segments = 48
-    var prev: Offset? = null
-    for (i in 0..segments) {
-        val t = 2.0 * PI * i / segments
-        val p = Vec3(centerWorld.x + radius * cos(t), centerWorld.y + radius * sin(t), centerWorld.z)
-        val np = project(p, camera)
-        val cur = Offset(cx + np.x.toFloat() * unit, cy - np.y.toFloat() * unit)
-        if (prev != null) drawLine(color.copy(alpha = alpha), prev, cur, strokeWidth)
-        prev = cur
+    if (pts.size < 2) return
+    for (i in pts.indices) {
+        val a = pts[i]
+        val b = pts[(i + 1) % pts.size]
+        for ((va, vb) in clipSegmentByEarth(a, b, camera, earth)) {
+            val na = project(va, camera)
+            val nb = project(vb, camera)
+            drawLine(
+                color = color.copy(alpha = alpha),
+                start = Offset(cx + na.x.toFloat() * unit, cy - na.y.toFloat() * unit),
+                end = Offset(cx + nb.x.toFloat() * unit, cy - nb.y.toFloat() * unit),
+                strokeWidth = strokeWidth,
+            )
+        }
     }
 }
 

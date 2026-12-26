@@ -475,6 +475,7 @@ internal fun InfoCard(
     onOpenSystem: () -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    occluded: Boolean = false,
 ) {
     // «Включение голограммы»: карточка проявляется коротким фейдом + подъёмом.
     val reveal = remember(obj.id) { mutableFloatStateOf(0f) }
@@ -545,6 +546,10 @@ internal fun InfoCard(
             InfoRow("CLASS", obj.category.label(), EvaText, startDelayMs = 200, speedFactor = speedFactor, skip = skipped)
             // Статус — последним и с красной вспышкой в момент фиксации.
             InfoRow("STATUS", obj.status.label(), obj.status.color(), startDelayMs = 340, speedFactor = speedFactor, skip = skipped, flashColor = EvaDanger)
+            // Спутник за непрозрачным телом Земли — помечаем, что он сейчас не виден.
+            if (occluded) {
+                InfoRow("VISIBILITY", "ЗА ПЛАНЕТОЙ", EvaDanger, startDelayMs = 470, speedFactor = speedFactor, skip = skipped, flashColor = EvaDanger)
+            }
             if (obj.category == ObjectCategory.ASTEROID || obj.category == ObjectCategory.COMET) {
                 InfoRow("SENTRY WATCH", "MONITORED", EvaDanger, startDelayMs = 460, speedFactor = speedFactor, skip = skipped, flashColor = EvaDanger)
             }

@@ -18,6 +18,7 @@ import com.artemwhite.client.adapters.driving.ui.screens.FavoritesScreen
 import com.artemwhite.client.adapters.driving.ui.screens.LoginScreen
 import com.artemwhite.client.adapters.driving.ui.screens.MapScreen
 import com.artemwhite.client.adapters.driving.ui.screens.ObjectDetailScreen
+import com.artemwhite.client.adapters.driving.ui.screens.ObjectViewerScreen
 import com.artemwhite.client.adapters.driving.ui.screens.RegisterScreen
 import com.artemwhite.client.adapters.driving.ui.theme.OrbitWatchTheme
 
@@ -35,7 +36,7 @@ fun App(container: AppDependencies) {
                         onOpenFavorites = { navController.navigate(Routes.FAVORITES) },
                         onOpenLogin = { navController.navigate(Routes.LOGIN) },
                         onOpenMap = { navController.navigate(Routes.MAP) },
-                        onOpenMapAt = { id -> navController.navigate(Routes.map(id)) },
+                        onOpenLocalEarth = { navController.navigate(Routes.LOCAL_EARTH) },
                     )
                 }
                 composable(Routes.MAP) {
@@ -76,6 +77,25 @@ fun App(container: AppDependencies) {
                         objectId = objectId,
                         container = container,
                         onBack = { navController.popBackStack() },
+                        // Земля из избранного/поиска приходит сюда (у Favorite нет sourceId) и
+                        // заменяет страницу на локальную карту — «Назад» вернёт к источнику.
+                        onOpenLocalEarth = {
+                            navController.popBackStack()
+                            navController.navigate(Routes.LOCAL_EARTH)
+                        },
+                        onOpenFullscreenViewer = { id -> navController.navigate(Routes.viewer(id)) },
+                        onOpenMapAt = { id -> navController.navigate(Routes.map(id)) },
+                    )
+                }
+                composable(
+                    route = Routes.VIEWER,
+                    arguments = listOf(navArgument(Routes.ARG_OBJECT_ID) { type = NavType.StringType }),
+                ) { entry ->
+                    val objectId = entry.arguments?.read { getStringOrNull(Routes.ARG_OBJECT_ID) }.orEmpty()
+                    ObjectViewerScreen(
+                        objectId = objectId,
+                        container = container,
+                        onBack = { navController.popBackStack() },
                     )
                 }
                 composable(Routes.LOGIN) {
@@ -99,6 +119,7 @@ fun App(container: AppDependencies) {
                         container = container,
                         onBack = { navController.popBackStack() },
                         onOpenLogin = { navController.navigate(Routes.LOGIN) },
+                        onOpenDetail = { id -> navController.navigate(Routes.detail(id)) },
                     )
                 }
             }

@@ -1,5 +1,6 @@
 package com.artemwhite.client.core.application.settings
 
+import com.artemwhite.client.core.domain.catalog.CatalogSortField
 import com.artemwhite.client.core.domain.model.ObjectCategory
 import com.artemwhite.client.core.domain.model.ObjectStatus
 import com.artemwhite.client.core.domain.satellite.DEFAULT_SATELLITE_TYPE_SETTINGS
@@ -30,6 +31,8 @@ data class DisplaySettingsPayload(
     val satelliteTypes: Map<String, SatelliteTypeSettings> = emptyMap(),
     val orbitShellBase: Double = ORBIT_SHELL_BASE,
     val backgroundEffects: String = BackgroundEffects.FULL.name,
+    val catalogSortField: String = CatalogSortField.NAME.name,
+    val catalogSortAscending: Boolean = true,
 )
 
 fun MapSettings.toPayload(): DisplaySettingsPayload = DisplaySettingsPayload(
@@ -41,6 +44,8 @@ fun MapSettings.toPayload(): DisplaySettingsPayload = DisplaySettingsPayload(
     satelliteTypes = satelliteTypes.mapKeys { it.key.name },
     orbitShellBase = orbitShellBase,
     backgroundEffects = backgroundEffects.name,
+    catalogSortField = catalogSortField.name,
+    catalogSortAscending = catalogSortAscending,
 )
 
 fun DisplaySettingsPayload.toSettings(): MapSettings = MapSettings(
@@ -68,6 +73,9 @@ fun DisplaySettingsPayload.toSettings(): MapSettings = MapSettings(
     orbitShellBase = orbitShellBase.coerceIn(ORBIT_SHELL_BASE_MIN, ORBIT_SHELL_BASE_MAX),
     backgroundEffects = BackgroundEffects.entries.firstOrNull { it.name == backgroundEffects }
         ?: BackgroundEffects.FULL,
+    catalogSortField = CatalogSortField.entries.firstOrNull { it.name == catalogSortField }
+        ?: CatalogSortField.NAME,
+    catalogSortAscending = catalogSortAscending,
 )
 
 private val settingsJson = Json {

@@ -69,12 +69,15 @@ class MapSettingsController(
             when (val result = gateway.get(userId)) {
                 is ApiResult.Success -> {
                     // Сервер не хранит клиентские настройки типов спутников (satelliteTypes),
-                    // поэтому при перезаписи серверным снимком сохраняем текущий локальный
-                    // снимок этого поля, иначе вход сбрасывает настройки локальной карты.
+                    // плотность орбит, фоновые эффекты и сортировку каталога, поэтому при
+                    // перезаписи серверным снимком сохраняем текущий локальный снимок этих
+                    // полей, иначе вход сбрасывает локальные настройки карты и каталога.
                     val loaded = result.data.copy(
                         satelliteTypes = _settings.value.satelliteTypes,
                         orbitShellBase = _settings.value.orbitShellBase,
                         backgroundEffects = _settings.value.backgroundEffects,
+                        catalogSortField = _settings.value.catalogSortField,
+                        catalogSortAscending = _settings.value.catalogSortAscending,
                     )
                     _settings.value = loaded
                     storage.save(loaded.encode())

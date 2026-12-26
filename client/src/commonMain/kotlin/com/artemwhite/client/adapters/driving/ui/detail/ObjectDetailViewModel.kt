@@ -13,7 +13,6 @@ import com.artemwhite.client.core.application.session.SessionManager
 import com.artemwhite.client.core.application.toUiState
 import com.artemwhite.client.core.domain.model.NasaImage
 import com.artemwhite.client.core.domain.model.PassPrediction
-import com.artemwhite.client.core.domain.model.Position
 import com.artemwhite.client.core.domain.model.SpaceObject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -30,9 +29,6 @@ class ObjectDetailViewModel(
     private val _object = MutableStateFlow<UiState<SpaceObject>>(UiState.Loading)
     val objectState: StateFlow<UiState<SpaceObject>> = _object.asStateFlow()
 
-    private val _position = MutableStateFlow<UiState<Position>>(UiState.Loading)
-    val positionState: StateFlow<UiState<Position>> = _position.asStateFlow()
-
     private val _passes = MutableStateFlow<UiState<List<PassPrediction>>>(UiState.Loading)
     val passesState: StateFlow<UiState<List<PassPrediction>>> = _passes.asStateFlow()
 
@@ -44,8 +40,8 @@ class ObjectDetailViewModel(
 
     private var loadedId: String? = null
 
-    fun load(id: String) {
-        if (loadedId == id) return
+    fun load(id: String, force: Boolean = false) {
+        if (!force && loadedId == id) return
         loadedId = id
 
         viewModelScope.launch {
@@ -53,10 +49,6 @@ class ObjectDetailViewModel(
             val result = catalogGateway.get(id)
             _object.value = result.toUiState()
             (result as? ApiResult.Success)?.let { loadNasa(it.data.name) }
-        }
-        viewModelScope.launch {
-            _position.value = UiState.Loading
-            _position.value = satelliteGateway.position(id).toUiState()
         }
         viewModelScope.launch {
             _passes.value = UiState.Loading

@@ -1,6 +1,7 @@
 package com.artemwhite.client.core.domain.settings
 
 import com.artemwhite.client.core.domain.model.ObjectStatus
+import com.artemwhite.client.core.domain.catalog.CatalogSortField
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -101,5 +102,34 @@ class MapSettingsTest {
     fun decodeGarbageReturnsNull() {
         assertNull(decodeSettings("not json"))
         assertNull(decodeSettings(null))
+    }
+
+    @Test
+    fun catalogSortFieldRoundTripsThroughPayload() {
+        for (f in CatalogSortField.entries) {
+            assertEquals(f, MapSettings(catalogSortField = f).toPayload().toSettings().catalogSortField)
+        }
+    }
+
+    @Test
+    fun catalogSortAscendingRoundTripsThroughPayload() {
+        assertEquals(false, MapSettings(catalogSortAscending = false).toPayload().toSettings().catalogSortAscending)
+        assertEquals(true, MapSettings(catalogSortAscending = true).toPayload().toSettings().catalogSortAscending)
+    }
+
+    @Test
+    fun catalogSortFieldUnknownNameFallsBackToName() {
+        assertEquals(
+            CatalogSortField.NAME,
+            DisplaySettingsPayload(catalogSortField = "BOGUS").toSettings().catalogSortField,
+        )
+    }
+
+    @Test
+    fun catalogSortDefaultsWhenAbsentFromSavedJson() {
+        // Старый снимок без полей сортировки декодируется с дефолтами NAME + ascending.
+        val legacy = """{"trajectoryTypes":["PLANET"],"trajectoryCount":60}"""
+        assertEquals(CatalogSortField.NAME, decodeSettings(legacy)?.catalogSortField)
+        assertEquals(true, decodeSettings(legacy)?.catalogSortAscending)
     }
 }

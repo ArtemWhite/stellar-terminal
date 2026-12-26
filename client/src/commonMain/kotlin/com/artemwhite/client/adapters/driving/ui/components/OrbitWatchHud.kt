@@ -1,6 +1,5 @@
 package com.artemwhite.client.adapters.driving.ui.components
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -10,7 +9,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -31,14 +29,9 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.artemwhite.client.core.domain.spacemap.deterministicUnitVector
 import com.artemwhite.client.core.domain.model.ObjectCategory
 import com.artemwhite.client.core.domain.model.SpaceObject
 import com.artemwhite.client.adapters.driving.ui.common.color
@@ -64,74 +57,6 @@ fun gitSCategoryGlyph(category: ObjectCategory): String = when (category) {
     ObjectCategory.EXOPLANET -> "⊚"
     ObjectCategory.NEBULA -> "≋"
     ObjectCategory.GALAXY -> "◍"
-}
-
-/**
- * Фон «Ghost in the Shell»: градиент ночного города, вайрфрейм-сетка,
- * цифровой дождь (4–6 % непрозрачности) и призрачный вайрфрейм-водяной знак.
- */
-@Composable
-fun OrbitWatchBackground(modifier: Modifier = Modifier) {
-    val phase = remember { mutableFloatStateOf(0f) }
-    LaunchedEffect(Unit) {
-        var last = 0L
-        while (true) {
-            withFrameNanos { now ->
-                if (last != 0L) {
-                    val dt = (now - last) / 1_000_000_000.0
-                    phase.floatValue = (phase.floatValue + dt.toFloat()) % 1000f
-                }
-                last = now
-            }
-        }
-    }
-
-    Box(modifier) {
-        Canvas(Modifier.fillMaxSize()) {
-            // 1) Вертикальный градиент фона.
-            drawRect(Brush.verticalGradient(listOf(GitSBgDeep, GitSBg)))
-
-            // 2) Вайрфрейм-сетка.
-            val step = 48.dp.toPx()
-            val grid = GitSCyan.copy(alpha = 0.05f)
-            var x = 0f
-            while (x < size.width) {
-                drawLine(grid, Offset(x, 0f), Offset(x, size.height), 1.dp.toPx())
-                x += step
-            }
-            var y = 0f
-            while (y < size.height) {
-                drawLine(grid, Offset(0f, y), Offset(size.width, y), 1.dp.toPx())
-                y += step
-            }
-
-            // 3) Цифровой дождь: падающие «столбцы» на 4–6 % непрозрачности.
-            val cols = 40
-            for (i in 0 until cols) {
-                val (ux, _, uz) = deterministicUnitVector("rain$i")
-                val colX = (0.5 + 0.5 * ux) * size.width
-                val s = ((uz + 1.0) / 2.0).toFloat() // 0..1
-                val speed = 60f + 160f * s
-                val len = 24f + 96f * s
-                val head = (phase.floatValue * speed + i * 53f) % (size.height + len) - len
-                val c = if (i % 3 == 0) GitSGreen.copy(alpha = 0.05f) else GitSCyan.copy(alpha = 0.04f)
-                drawLine(
-                    brush = Brush.verticalGradient(listOf(Color.Transparent, c, Color.Transparent)),
-                    start = Offset(colX.toFloat(), head),
-                    end = Offset(colX.toFloat(), head + len),
-                    strokeWidth = 1.5.dp.toPx(),
-                )
-            }
-        }
-
-        // 4) Призрачный вайрфрейм-водяной знак — концентрические кольца-«диагностика».
-        Canvas(Modifier.fillMaxSize()) {
-            val r = size.minDimension * 0.42f
-            drawCircle(GitSViolet.copy(alpha = 0.06f), r, center, style = Stroke(1.5.dp.toPx()))
-            drawCircle(GitSViolet.copy(alpha = 0.04f), r * 1.28f, center, style = Stroke(1.dp.toPx()))
-            drawCircle(GitSViolet.copy(alpha = 0.03f), r * 0.74f, center, style = Stroke(1.dp.toPx()))
-        }
-    }
 }
 
 /** Логотип с хроматической аберрацией: смещённые красная и циановая копии под зелёным. */

@@ -11,19 +11,19 @@ import kotlin.test.assertTrue
 class MatrixBackdropTest {
 
     @Test
-    fun rainStartsAtTargetColumns() {
-        val rain = MatrixRain(MATRIX_COLUMNS_TARGET)
-        assertEquals(MATRIX_COLUMNS_TARGET, rain.activeColumns)
-        assertEquals(MATRIX_COLUMNS_TARGET, rain.columns.size)
+    fun rainStartsAtMaxColumns() {
+        val rain = MatrixRain(MATRIX_COLUMNS_MAX)
+        assertEquals(MATRIX_COLUMNS_MAX, rain.activeColumns)
+        assertEquals(MATRIX_COLUMNS_MAX, rain.columns.size)
     }
 
     @Test
     fun activeColumnsClampedToRange() {
-        val rain = MatrixRain(MATRIX_COLUMNS_TARGET)
+        val rain = MatrixRain(MATRIX_COLUMNS_MAX)
         rain.setActiveColumns(0)
         assertEquals(MATRIX_COLUMNS_MIN, rain.activeColumns)
-        rain.setActiveColumns(MATRIX_COLUMNS_TARGET + 100)
-        assertEquals(MATRIX_COLUMNS_TARGET, rain.activeColumns)
+        rain.setActiveColumns(MATRIX_COLUMNS_MAX + 100)
+        assertEquals(MATRIX_COLUMNS_MAX, rain.activeColumns)
         rain.setActiveColumns(MATRIX_COLUMNS_MIN + 4)
         assertEquals(MATRIX_COLUMNS_MIN + 4, rain.activeColumns)
     }
@@ -58,7 +58,7 @@ class MatrixBackdropTest {
 
     @Test
     fun advanceOverAllColumnsKeepsHeadsWithinBounds() {
-        val rain = MatrixRain(MATRIX_COLUMNS_TARGET)
+        val rain = MatrixRain(MATRIX_COLUMNS_MAX)
         repeat(100) { rain.advance(0.016f, 1f) }
         for (c in rain.columns) assertTrue(c.y <= 1.4f + 1e-3f, "head exceeded wrap threshold")
     }

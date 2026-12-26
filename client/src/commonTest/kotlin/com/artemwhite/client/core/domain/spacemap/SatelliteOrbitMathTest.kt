@@ -99,9 +99,10 @@ class SatelliteOrbitMathTest {
     }
 
     @Test
-    fun orbitSpecGeoSatelliteWithoutInclinationStaysNearEquatorial() {
-        // GEO-спутник (период ~1 сут) без реального наклонения остаётся у экватора,
-        // а не разбрасывается по случайным полярным плоскостям.
+    fun orbitSpecGeoSatelliteWithoutInclinationLeavesEquatorialPlane() {
+        // GEO-спутник (период ~1 сут) без реального наклонения больше НЕ остаётся у
+        // экватора: базовое наклонение 45° (плюс детерминированный разброс ±10°) разносит
+        // GEO-плоскости в объёмный пояс, а не сливает их в один экваториальный тор.
         val geo = sampleSpaceObject(
             id = "geo-1",
             name = "GEO 1",
@@ -109,7 +110,7 @@ class SatelliteOrbitMathTest {
         )
         val spec = satelliteOrbitSpecFor(geo)
         assertFalse(spec.simulated)
-        assertTrue(spec.inclinationDeg in 0.0..10.0) // base 0 ± 10
+        assertTrue(spec.inclinationDeg > 20.0) // base 45 ± 10
         assertEquals(SATELLITE_RING_MAX, spec.radius, 1e-9)
     }
 
@@ -154,6 +155,48 @@ class SatelliteOrbitMathTest {
         val points = satelliteOrbitPath3(spec, earth, segments = 48)
         assertEquals(48, points.size)
         for (p in points) assertEquals(1.0, (p - earth).length(), 1e-9)
+    }
+
+    @Test
+    fun satellitePoint3TiltsPolarOrbitOutOfEquatorialPlane() {
+        // Полярная орбита (inc = 90°) в четверти витка проходит над полюсом (z = r), а не
+        // остаётся на экваториальном круге (y = r), как в старой формуле.
+        val spec = SatelliteOrbitSpec(
+            radius = 1.0,
+            inclinationDeg = 90.0,
+            nodeDeg = 0.0,
+            eccentricity = 0.0,
+            phaseRad = 0.0,
+            periodDays = 1.0,
+            simulated = false,
+        )
+        val p = satellitePoint3(spec, 0.25, Vec3(0.0, 0.0, 0.0)) // m = π/2
+        assertEquals(0.0, p.x, 1e-9)
+        assertEquals(0.0, p.y, 1e-9)
+        assertEquals(1.0, p.z, 1e-9)
+    }
+
+    @Test
+    fun satellitePoint3AndPathStayOnInclinedSphere() {
+        // Наклонённая орбита (53°, RAAN 37°) остаётся на сфере радиуса r и покидает
+        // экваториальную плоскость (есть точки выше и ниже z = 0).
+        val spec = SatelliteOrbitSpec(
+            radius = 2.5,
+            inclinationDeg = 53.0,
+            nodeDeg = 37.0,
+            eccentricity = 0.0,
+            phaseRad = 0.0,
+            periodDays = 1.0,
+            simulated = false,
+        )
+        val earth = Vec3(0.0, 0.0, 0.0)
+        for (d in 0..8) {
+            assertEquals(2.5, satellitePoint3(spec, d / 8.0, earth).length(), 1e-9)
+        }
+        val path = satelliteOrbitPath3(spec, earth, segments = 48)
+        assertTrue(path.all { (it - earth).length() in (2.5 - 1e-9)..(2.5 + 1e-9) })
+        assertTrue(path.any { it.z > 1.0 })
+        assertTrue(path.any { it.z < -1.0 })
     }
 
     // --- revealWave ---

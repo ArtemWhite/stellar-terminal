@@ -1,6 +1,7 @@
 package com.artemwhite.client.adapters.driving.ui.components
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -16,6 +17,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -30,6 +32,7 @@ import androidx.compose.ui.input.pointer.isShiftPressed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
+import com.artemwhite.client.adapters.driving.ui.theme.EvaViolet
 import com.artemwhite.client.core.domain.spacemap.Camera
 import com.artemwhite.client.core.domain.settings.BackgroundEffects
 import com.artemwhite.client.core.domain.settings.MapSettings
@@ -37,16 +40,22 @@ import com.artemwhite.client.core.domain.spacemap.EARTH_RADIUS
 import com.artemwhite.client.core.domain.spacemap.SpaceObjectIndex
 import com.artemwhite.client.core.domain.spacemap.Vec3
 import com.artemwhite.client.core.domain.spacemap.earthWorld
+import com.artemwhite.client.core.domain.model.ObjectCategory
 import com.artemwhite.client.core.domain.model.SpaceObject
 import com.artemwhite.client.core.domain.spacemap.focusZoomFor
 import com.artemwhite.client.core.domain.spacemap.objectWorldPosition
+import com.artemwhite.client.core.domain.spacemap.pointOccludedByEarth
 import com.artemwhite.client.core.domain.spacemap.project
+import com.artemwhite.client.core.domain.spacemap.satelliteOrbitSpecFor
+import com.artemwhite.client.core.domain.spacemap.satellitePoint3
 import com.artemwhite.client.core.domain.spacemap.unrotate
 import com.artemwhite.client.core.domain.satellite.visibleSatelliteIds
 import kotlin.math.PI
 import kotlin.math.exp
 import kotlin.math.min
 import kotlin.math.sin
+import kotlin.math.sqrt
+import kotlinx.coroutines.launch
 
 /** Скорость течения времени по умолчанию (дней за секунду реального времени). */
 private const val DEFAULT_DAYS_PER_SECOND = 1.0f
@@ -134,6 +143,27 @@ private fun isOverEarthDisc(
     return dx * dx + dy * dy <= r * r
 }
 
+/** Заслонён ли спутник [obj] непрозрачным телом Земли (карточка «ЗА ПЛАНЕТОЙ»).
+ *  Тот же расчёт, что и у отрисовки роя: позиция спутника по его орбите проецируется
+ *  той же камерой, и точка за центром Земли внутри её экранного диска считается скрытой. */
+private fun isSatelliteOccluded(
+    obj: SpaceObject,
+    objects: List<SpaceObject>,
+    days: Double,
+    camera: Camera,
+    index: SpaceObjectIndex,
+    orbitShellBase: Double,
+): Boolean {
+    if (obj.category != ObjectCategory.SATELLITE) return false
+    val earth = earthWorld(objects, days, index)
+    val spec = satelliteOrbitSpecFor(obj, orbitShellBase)
+    val p = project(satellitePoint3(spec, days, earth), camera)
+    val ep = project(earth, camera)
+    val dx = p.x - ep.x
+    val dy = p.y - ep.y
+    return pointOccludedByEarth(p.depth, ep.depth, sqrt(dx * dx + dy * dy), EARTH_RADIUS * camera.zoom)
+}
+
 @Composable
 fun SpaceMap(
     objects: List<SpaceObject>,
@@ -189,10 +219,10 @@ fun SpaceMap(
     // между кадрами). Пересчитывается при смене объектов, настроек типов или фокуса.
     val showAllSatellitesState = rememberUpdatedState(showAllSatellites)
     val orbitShellBaseState = rememberUpdatedState(settings.orbitShellBase)
-    val backgroundEffectsState = rememberUpdatedState(settings.backgroundEffects)
     val visibleSatIds = remember(objects, settings.satelliteTypes, focusObjectId) {
         visibleSatelliteIds(objects, settings.satelliteTypes, focusObjectId)
     }
+    val visibleSatIdsState = rememberUpdatedState(visibleSatIds)
     // Прогресс проявления станций (глобальная карта) и волны спутников (локальная карта).
     var stationReveal by remember { mutableFloatStateOf(0f) }
     var satelliteRevealT by remember { mutableFloatStateOf(0f) }
@@ -201,15 +231,21 @@ fun SpaceMap(
     val entryProgress = remember { Animatable(0f) }
     // Наведён ли курсор на диск Земли (глобальная карта): показывает прицел «ENTER EARTH LOCAL MAP».
     var earthHover by remember { mutableStateOf(false) }
+    // Наведённый спутник на локальной карте Земли (подсветка + короткая подпись поверх роя).
+    var hoveredSatId by remember { mutableStateOf<String?>(null) }
+    // Заслонён ли выбранный спутник телом Земли (карточка «ЗА ПЛАНЕТОЙ»).
+    var selectedOccluded by remember { mutableStateOf(false) }
+
+    // Плавный фейд подписей (250 мс) при РЕАЛЬНОМ перекрытии на экранном гриде, а не по
+    // зуму: drawSpaceMap наполняет labelTargets видимыми подписями, цикл ниже заводит
+    // Animatable на каждую к 1.0/0.0. Один глобальный фейд-слой для всех подписей.
+    val labelFade = remember { mutableStateMapOf<String, Float>() }
+    val labelAnimators = remember { mutableMapOf<String, Animatable<Float, AnimationVector1D>>() }
+    val fadeInFlight = remember { mutableSetOf<String>() }
+    val labelTargets = remember { mutableSetOf<String>() }
 
     val textMeasurer = rememberTextMeasurer()
     val labelStyle = MaterialTheme.typography.labelSmall
-
-    // Фон «Матрица» локальной карты: состояние дождя + однократно собранный атлас глифов.
-    val matrixRain = remember { MatrixRain(MATRIX_COLUMNS_TARGET) }
-    val glyphAtlas = remember { buildGlyphAtlas(textMeasurer, labelStyle) }
-    // Скользящее среднее кадра (с) — сигнал автоснижения числа столбцов дождя при перегрузке.
-    var emaDt by remember { mutableFloatStateOf(0.033f) }
 
     // Автофокус: при открытии карты по конкретному объекту наводим камеру на его систему.
     // Ключ — сам объект (а не список целиком), чтобы прогрессивная подгрузка порций
@@ -263,6 +299,7 @@ fun SpaceMap(
     // Единый цикл анимации: uiClock тикает всегда (для пульса выделения),
     // модельное время — только когда не пауза.
     LaunchedEffect(Unit) {
+        val scope = this
         var last = 0L
         while (true) {
             withFrameNanos { now ->
@@ -281,19 +318,35 @@ fun SpaceMap(
                     // сбрасывается при выходе (настройки сохраняются, волна проигрывается заново).
                     val waveTarget = if (showAllSatellitesState.value) 1f else 0f
                     satelliteRevealT = approach(satelliteRevealT, waveTarget, (dt / SATELLITE_WAVE_SECONDS).toFloat())
-                    // Фон «Матрица»: скользящее среднее кадра + продвижение дождя; при перегрузке
-                    // режем сначала столбцы дождя (не спутники), при запасе — наращиваем до цели.
-                    emaDt = emaDt * 0.9f + dt.toFloat() * 0.1f
-                    if (showAllSatellitesState.value && backgroundEffectsState.value != BackgroundEffects.OFF) {
-                        val boost = if (entryProgress.isRunning) 2.2f else 1f
-                        matrixRain.advance(dt.toFloat(), boost)
-                        matrixRain.setActiveColumns(
-                            if (emaDt > MATRIX_FRAME_BUDGET_OVER) MATRIX_COLUMNS_MIN
-                            else if (emaDt < MATRIX_FRAME_BUDGET_UNDER) MATRIX_COLUMNS_TARGET
-                            else matrixRain.activeColumns,
-                        )
-                    }
                 }
+                // Фейд подписей (Block 1.6): цели приходят из drawSpaceMap через labelTargets.
+                // Каждая подпись анимируется к 1.0 (видна) / 0.0 (перекрыта) с tween(250мс);
+                // первое появление ставит стартовое значение сразу, чтобы не было «попа».
+                for (id in labelAnimators.keys.toSet() + labelTargets) {
+                    val target = if (id in labelTargets) 1f else 0f
+                    val anim = labelAnimators.getOrPut(id) { Animatable(target) }
+                    if (anim.targetValue != target && id !in fadeInFlight) {
+                        fadeInFlight.add(id)
+                        scope.launch {
+                            anim.animateTo(target, tween(250))
+                            fadeInFlight.remove(id)
+                        }
+                    }
+                    labelFade[id] = anim.value
+                }
+
+                // Карточка «ЗА ПЛАНЕТОЙ»: заслонён ли выбранный спутник телом Земли.
+                selectedOccluded = selected?.let { sel ->
+                    showAllSatellitesState.value && isSatelliteOccluded(
+                        sel,
+                        objectsState.value,
+                        daysState.floatValue.toDouble(),
+                        Camera(yaw.toDouble(), pitch.toDouble(), zoom.toDouble(), center),
+                        objectIndexState.value,
+                        orbitShellBaseState.value,
+                    )
+                } ?: false
+
                 // Непрерывное отслеживание фокусного объекта: держим центр камеры на нём,
                 // пока объект движется по орбите (снимается ручным перемещением карты).
                 if (trackingFocusState.value) {
@@ -399,9 +452,9 @@ fun SpaceMap(
                     } else Modifier,
                 )
                 .then(
-                    // Наведение курсора на диск Земли (глобальная карта): поднимаем earthHover,
-                    // чтобы drawSpaceMap показал прицел «ENTER EARTH LOCAL MAP». Только hover,
-                    // без захвата/поглощения событий — не мешает перетаскиванию и зуму.
+                    // Наведение курсора: диск Земли (прицел «ENTER EARTH LOCAL MAP») на
+                    // глобальной карте и спутник (подсветка + подпись) на локальной карте.
+                    // Только hover, без захвата/поглощения событий — не мешает перетаскиванию.
                     if (interactive) {
                         Modifier.pointerInput(Unit) {
                             awaitPointerEventScope {
@@ -409,20 +462,42 @@ fun SpaceMap(
                                     val event = awaitPointerEvent()
                                     if (event.type == PointerEventType.Exit) {
                                         earthHover = false
+                                        hoveredSatId = null
                                     } else {
                                         val change = event.changes.firstOrNull()
-                                        earthHover = change != null && !showAllSatellites && isOverEarthDisc(
-                                            pos = change.position,
-                                            width = size.width,
-                                            height = size.height,
-                                            yaw = yaw,
-                                            pitch = pitch,
-                                            zoom = zoom,
-                                            center = center,
-                                            objects = objectsState.value,
-                                            days = daysState.floatValue.toDouble(),
-                                            index = objectIndexState.value,
-                                        )
+                                        if (change == null) {
+                                            earthHover = false
+                                            hoveredSatId = null
+                                        } else {
+                                            earthHover = !showAllSatellitesState.value && isOverEarthDisc(
+                                                pos = change.position,
+                                                width = size.width,
+                                                height = size.height,
+                                                yaw = yaw,
+                                                pitch = pitch,
+                                                zoom = zoom,
+                                                center = center,
+                                                objects = objectsState.value,
+                                                days = daysState.floatValue.toDouble(),
+                                                index = objectIndexState.value,
+                                            )
+                                            hoveredSatId = if (showAllSatellitesState.value) {
+                                                hitObjectId(
+                                                    offset = change.position,
+                                                    width = size.width.toFloat(),
+                                                    height = size.height.toFloat(),
+                                                    objects = objectsState.value,
+                                                    days = daysState.floatValue.toDouble(),
+                                                    camera = Camera(yaw.toDouble(), pitch.toDouble(), zoom.toDouble(), center),
+                                                    objectFractions = objectFractionsState.value,
+                                                    showAllSatellites = true,
+                                                    visibleSatelliteIds = visibleSatIdsState.value,
+                                                    stationReveal = stationReveal.toDouble(),
+                                                    satelliteRevealT = satelliteRevealT.toDouble(),
+                                                    orbitShellBase = orbitShellBaseState.value,
+                                                )
+                                            } else null
+                                        }
                                     }
                                 }
                             }
@@ -450,10 +525,9 @@ fun SpaceMap(
                 orbitShellBase = settings.orbitShellBase,
                 reveal = entryProgress.value,
                 earthHover = earthHover,
-                backgroundEffects = settings.backgroundEffects,
-                bgTime = uiClock.floatValue,
-                glyphAtlas = glyphAtlas,
-                matrixRain = matrixRain,
+                hoveredSatId = hoveredSatId,
+                labelFade = labelFade,
+                labelTargetsOut = labelTargets,
                 textMeasurer = textMeasurer,
                 labelStyle = labelStyle,
             )
@@ -510,6 +584,7 @@ fun SpaceMap(
                 InfoCard(
                     obj = sel,
                     objects = objectsState.value,
+                    occluded = selectedOccluded,
                     onOpenDetail = { onOpenState.value(sel.id) },
                     onOpenSystem = {
                         center = objectWorldPosition(sel, objectsState.value, daysState.floatValue.toDouble(), objectIndexState.value, orbitShellBaseState.value)
@@ -534,6 +609,18 @@ fun SpaceMap(
                     )
                 }
             }
+            // Тег «ОРБИТА: ОЦЕНКА» (локальная карта Земли): среди видимых спутников есть
+            // процедурные орбиты (без реальных орбитальных элементов — SIM-ветка).
+            val hasSimulatedOrbit = showAllSatellites && objectsState.value.any {
+                it.category == ObjectCategory.SATELLITE && it.orbitalElements == null && it.id in visibleSatIds
+            }
+            if (hasSimulatedOrbit) {
+                HudHeaderTag(
+                    text = "ОРБИТА: ОЦЕНКА",
+                    color = EvaViolet,
+                    modifier = Modifier.align(Alignment.BottomStart).padding(12.dp),
+                )
+            }
             MissionTime(
                 days = daysState.floatValue,
                 timeScale = timeScale,
@@ -541,7 +628,10 @@ fun SpaceMap(
                 onTogglePause = { paused = !paused },
                 onTimeScaleChange = { timeScale = it },
                 onNow = { daysState.floatValue = 0f },
-                modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth(),
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
             )
         }
     }

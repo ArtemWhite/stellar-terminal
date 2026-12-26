@@ -4,6 +4,7 @@ import com.artemwhite.client.core.application.ApiResult
 import com.artemwhite.client.core.application.port.SettingsGateway
 import com.artemwhite.client.core.application.port.SettingsStorage
 import com.artemwhite.client.core.application.session.SessionManager
+import com.artemwhite.client.core.domain.catalog.CatalogSortField
 import com.artemwhite.client.core.domain.satellite.DEFAULT_SATELLITE_TYPE_SETTINGS
 import com.artemwhite.client.core.domain.satellite.SatelliteTypeSettings
 import com.artemwhite.client.core.domain.satellite.SpaceObjectType
@@ -129,6 +130,28 @@ class MapSettingsControllerTest {
 
         assertEquals(1, gateway.getCalls)
         assertEquals(BackgroundEffects.OFF, controller.settings.value.backgroundEffects)
+        assertEquals(MapSettings.DEFAULT_TRAJECTORY_COUNT, controller.settings.value.trajectoryCount)
+    }
+
+    @Test
+    fun pullPreservesClientOnlyCatalogSort() = runTest(UnconfinedTestDispatcher()) {
+        // Сервер не хранит сортировку каталога (клиентское поле): вход не должен
+        // сбрасывать локально выбранную сортировку к дефолту.
+        val storage = FakeSettingsStorage()
+        val session = SessionManager(FakeTokenStorage())
+        val gateway = FakeSettingsGateway(remote = MapSettings())
+        val controller = MapSettingsController(session, storage, gateway, backgroundScope)
+
+        controller.update(
+            MapSettings(catalogSortField = CatalogSortField.UPDATED, catalogSortAscending = false),
+        )
+
+        session.onLoggedIn(sampleAuthResponse())
+
+        assertEquals(1, gateway.getCalls)
+        assertEquals(CatalogSortField.UPDATED, controller.settings.value.catalogSortField)
+        assertEquals(false, controller.settings.value.catalogSortAscending)
+        // Серверные поля перезаписаны серверным снимком (дефолты).
         assertEquals(MapSettings.DEFAULT_TRAJECTORY_COUNT, controller.settings.value.trajectoryCount)
     }
 }

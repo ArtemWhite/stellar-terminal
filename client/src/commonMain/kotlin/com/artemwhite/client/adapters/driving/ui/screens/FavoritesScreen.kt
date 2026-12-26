@@ -1,7 +1,8 @@
 package com.artemwhite.client.adapters.driving.ui.screens
 
-import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -35,10 +36,10 @@ import com.artemwhite.client.adapters.driving.ui.components.ErrorPanel
 import com.artemwhite.client.adapters.driving.ui.components.GlowText
 import com.artemwhite.client.adapters.driving.ui.components.HudButton
 import com.artemwhite.client.adapters.driving.ui.components.LoadingPanel
+import com.artemwhite.client.adapters.driving.ui.components.MatrixBackdrop
 import com.artemwhite.client.adapters.driving.ui.components.StatusChip
 import com.artemwhite.client.adapters.driving.ui.components.TerminalPanel
 import com.artemwhite.client.adapters.driving.ui.favorites.FavoritesViewModel
-import com.artemwhite.client.adapters.driving.ui.theme.EvaBackgroundDark
 import com.artemwhite.client.adapters.driving.ui.theme.EvaDanger
 
 @Composable
@@ -46,53 +47,59 @@ fun FavoritesScreen(
     container: AppDependencies,
     onBack: () -> Unit,
     onOpenLogin: () -> Unit,
+    onOpenDetail: (String) -> Unit,
 ) {
     val viewModel: FavoritesViewModel = viewModel {
         FavoritesViewModel(container.favoritesGateway, container.session)
     }
     val state by viewModel.state.collectAsState()
     val removeAction by viewModel.removeAction.collectAsState()
+    val settings by container.settingsController.settings.collectAsState()
 
     // Объект, удаление которого ждёт подтверждения (необратимое действие).
     var pendingRemove by remember { mutableStateOf<Favorite?>(null) }
 
-    Column(Modifier.fillMaxSize().background(EvaBackgroundDark)) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            HudButton("← Назад", onBack)
-        }
-        GlowText(
-            "ИЗБРАННОЕ",
-            style = MaterialTheme.typography.headlineMedium,
-            modifier = Modifier.padding(horizontal = 16.dp),
-        )
+    Box(Modifier.fillMaxSize()) {
+        MatrixBackdrop(effects = settings.backgroundEffects, modifier = Modifier.fillMaxSize())
 
-        when (val s = removeAction) {
-            is SubmitState.Failed -> Text(
-                text = s.message,
-                color = EvaDanger,
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+        Column(Modifier.fillMaxSize()) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                HudButton("← Назад", onBack)
+            }
+            GlowText(
+                "ИЗБРАННОЕ",
+                style = MaterialTheme.typography.headlineMedium,
+                modifier = Modifier.padding(horizontal = 16.dp),
             )
-            else -> {}
-        }
 
-        if (!viewModel.isLoggedIn) {
-            ErrorPanel("Войдите в аккаунт, чтобы видеть избранное", onRetry = onOpenLogin)
-        } else {
-            when (val ui = state) {
-                is UiState.Loading -> LoadingPanel()
-                is UiState.Error -> ErrorPanel(ui.message, onRetry = viewModel::refresh)
-                is UiState.Empty -> EmptyPanel("В избранном пока пусто")
-                is UiState.Success -> LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    items(ui.data, key = { it.objectId }) { fav ->
-                        FavoriteRow(fav) { pendingRemove = fav }
+            when (val s = removeAction) {
+                is SubmitState.Failed -> Text(
+                    text = s.message,
+                    color = EvaDanger,
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                )
+                else -> {}
+            }
+
+            if (!viewModel.isLoggedIn) {
+                ErrorPanel("Войдите в аккаунт, чтобы видеть избранное", onRetry = onOpenLogin)
+            } else {
+                when (val ui = state) {
+                    is UiState.Loading -> LoadingPanel()
+                    is UiState.Error -> ErrorPanel(ui.message, onRetry = viewModel::refresh)
+                    is UiState.Empty -> EmptyPanel("В избранном пока пусто")
+                    is UiState.Success -> LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        items(ui.data, key = { it.objectId }) { fav ->
+                            FavoriteRow(fav, onOpen = { onOpenDetail(fav.objectId) }) { pendingRemove = fav }
+                        }
                     }
                 }
             }
@@ -125,14 +132,14 @@ fun FavoritesScreen(
 }
 
 @Composable
-private fun FavoriteRow(fav: Favorite, onRemove: () -> Unit) {
+private fun FavoriteRow(fav: Favorite, onOpen: () -> Unit, onRemove: () -> Unit) {
     TerminalPanel(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Column(Modifier.weight(1f)) {
+            Column(Modifier.weight(1f).clickable(onClick = onOpen)) {
                 Text(
                     text = fav.name,
                     style = MaterialTheme.typography.titleMedium,

@@ -75,6 +75,9 @@ val HudGlass = Color(0xB8060A16)
 /** Красная рамка заголовков панелей HUD. */
 val HudHeaderRed = GitSRed
 
+/** Плоский тёмно-синий фон карт и экранов (без градиентов и полос) — #05070F. */
+val MapBackground = Color(0xFF05070F)
+
 // --- Типы спутников (ORBITWATCH) — единые цвета карты/фильтров/легенды/карточек ---
 
 val TypeStation = Color(0xFFFF4FD8)  // --type-station: маджента, ромб
@@ -84,3 +87,10 @@ val TypeGnss = Color(0xFF39FF9C)     // --type-gnss: неоново-зелёны
 val TypeWeather = Color(0xFFEAFFF4)  // --type-weather: холодный белый
 val TypeGeo = Color(0xFFFFB020)      // --type-geo: янтарь
 val TypeOtherSat = Color(0xFF8A97A8) // --type-other: стальной серый
+
+// --- 3D-модели объектов (ORBITWATCH) — поверхности процедурных моделей ---
+
+val ModelMetal = Color(0xFF4A5A72)      // нейтральный металл корпуса
+val ModelMetalEdge = Color(0xFF9FB3CE)  // светлая кромка металла
+val ModelPanel = Color(0xFF0C1F3D)      // тёмно-синяя панель
+val ModelPanelGrid = Color(0xFF2E5FA3)  // ячейки/сетка панели

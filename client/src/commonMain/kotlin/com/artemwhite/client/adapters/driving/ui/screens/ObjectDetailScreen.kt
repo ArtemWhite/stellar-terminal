@@ -26,11 +26,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil3.compose.AsyncImage
 import com.artemwhite.client.core.application.SubmitState
 import com.artemwhite.client.core.application.UiState
 import com.artemwhite.client.core.application.AppDependencies
+import com.artemwhite.client.core.domain.navigation.OpenSource
+import com.artemwhite.client.core.domain.navigation.ObjectScreen
+import com.artemwhite.client.core.domain.navigation.canOpenOnMap
+import com.artemwhite.client.core.domain.navigation.isEarth
+import com.artemwhite.client.core.domain.navigation.navigateToObject
+import com.artemwhite.client.core.domain.model.ObjectCategory
 import com.artemwhite.client.adapters.driving.ui.common.color
 import com.artemwhite.client.adapters.driving.ui.common.displayLabel
 import com.artemwhite.client.adapters.driving.ui.common.label
@@ -39,7 +46,7 @@ import com.artemwhite.client.adapters.driving.ui.components.ErrorPanel
 import com.artemwhite.client.adapters.driving.ui.components.GlowText
 import com.artemwhite.client.adapters.driving.ui.components.HudButton
 import com.artemwhite.client.adapters.driving.ui.components.LoadingPanel
-import com.artemwhite.client.adapters.driving.ui.components.SpaceMap
+import com.artemwhite.client.adapters.driving.ui.components.ObjectModelViewer
 import com.artemwhite.client.adapters.driving.ui.components.StatusChip
 import com.artemwhite.client.adapters.driving.ui.components.TerminalPanel
 import com.artemwhite.client.adapters.driving.ui.detail.ObjectDetailViewModel
@@ -58,6 +65,9 @@ fun ObjectDetailScreen(
     objectId: String,
     container: AppDependencies,
     onBack: () -> Unit,
+    onOpenLocalEarth: () -> Unit,
+    onOpenFullscreenViewer: (String) -> Unit,
+    onOpenMapAt: (String) -> Unit,
 ) {
     val viewModel: ObjectDetailViewModel = viewModel {
         ObjectDetailViewModel(
@@ -71,7 +81,6 @@ fun ObjectDetailScreen(
     LaunchedEffect(objectId) { viewModel.load(objectId) }
 
     val objectState by viewModel.objectState.collectAsState()
-    val positionState by viewModel.positionState.collectAsState()
     val passesState by viewModel.passesState.collectAsState()
     val nasaState by viewModel.nasaState.collectAsState()
     val favoriteAction by viewModel.favoriteAction.collectAsState()
@@ -91,10 +100,13 @@ fun ObjectDetailScreen(
 
         when (val obj = objectState) {
             is UiState.Loading -> LoadingPanel()
-            is UiState.Error -> ErrorPanel(obj.message, onRetry = { viewModel.load(objectId) })
+            is UiState.Error -> ErrorPanel(obj.message, onRetry = { viewModel.load(objectId, force = true) })
             is UiState.Empty -> EmptyPanel("Объект не найден")
             is UiState.Success -> {
                 val o = obj.data
+                // Земля открывается как локальная карта (§8): маршрут из избранного/поиска
+                // попадает сюда, т.к. у Favorite нет sourceId — перенаправляем после загрузки.
+                LaunchedEffect(o.id) { if (isEarth(o)) onOpenLocalEarth() }
                 Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
                     GlowText(o.name, style = MaterialTheme.typography.headlineMedium)
                     Row(
@@ -142,46 +154,67 @@ fun ObjectDetailScreen(
                         }
                     }
 
-                    // Положение на карте (псевдо-3D Солнечная система с подсветкой объекта).
-                    TerminalPanel(title = "ПОЛОЖЕНИЕ НА КАРТЕ", modifier = Modifier.fillMaxWidth().padding(top = 12.dp)) {
-                        SpaceMap(
-                            objects = listOf(o),
-                            focusObjectId = o.id,
+                    // 3D-модель объекта (§7/§8): спутник/станция — процедурная модель, прочие — заглушка.
+                    TerminalPanel(title = "3D-МОДЕЛЬ", modifier = Modifier.fillMaxWidth().padding(top = 12.dp)) {
+                        ObjectModelViewer(
+                            obj = o,
+                            modifier = Modifier.fillMaxWidth().height(300.dp),
                             interactive = false,
-                            modifier = Modifier.fillMaxWidth().height(260.dp),
                         )
-                        // ECEF-координаты доступны только у спутников.
-                        when (val pos = positionState) {
-                            is UiState.Success -> Text(
-                                text = "X=${pos.data.x.fmt1()}  Y=${pos.data.y.fmt1()}  Z=${pos.data.z.fmt1()}",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(top = 8.dp),
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            HudButton(
+                                text = "Подробнее",
+                                onClick = {
+                                    when (navigateToObject(OpenSource.OBJECT_PAGE, o)) {
+                                        ObjectScreen.LOCAL_EARTH -> onOpenLocalEarth()
+                                        else -> onOpenFullscreenViewer(o.id)
+                                    }
+                                },
+                                accent = EvaSecondary,
                             )
-                            else -> {}
+                            if (canOpenOnMap(o)) {
+                                HudButton(
+                                    text = "Открыть на общей карте",
+                                    onClick = { onOpenMapAt(o.id) },
+                                    accent = EvaSecondary,
+                                )
+                            }
                         }
                     }
 
-                    // Пролёты.
-                    TerminalPanel(title = "БЛИЖАЙШИЕ ПРОЛЁТЫ", modifier = Modifier.fillMaxWidth().padding(top = 12.dp)) {
-                        when (val passes = passesState) {
-                            is UiState.Loading -> LoadingPanel()
-                            is UiState.Error -> ErrorPanel(passes.message)
-                            is UiState.Empty -> EmptyPanel("Нет данных о пролётах")
-                            is UiState.Success -> {
-                                if (passes.data.isEmpty()) {
-                                    EmptyPanel("Нет данных о пролётах")
-                                } else {
-                                    passes.data.forEach { p ->
-                                        Text(
-                                            text = "${p.start} → ${p.end}  ·  макс. возвышение ${p.maxElevation.fmt1()}°",
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            modifier = Modifier.padding(vertical = 2.dp),
-                                        )
+                    // Пролёты — только для спутников; прочие типы не имеют орбитальных данных.
+                    if (o.category == ObjectCategory.SATELLITE) {
+                        TerminalPanel(title = "БЛИЖАЙШИЕ ПРОЛЁТЫ", modifier = Modifier.fillMaxWidth().padding(top = 12.dp)) {
+                            when (val passes = passesState) {
+                                is UiState.Loading -> LoadingPanel()
+                                is UiState.Error -> ErrorPanel(passes.message, onRetry = { viewModel.load(objectId, force = true) })
+                                is UiState.Empty -> EmptyPanel("Нет данных о пролётах")
+                                is UiState.Success -> {
+                                    if (passes.data.isEmpty()) {
+                                        EmptyPanel("Нет данных о пролётах")
+                                    } else {
+                                        passes.data.forEach { p ->
+                                            Text(
+                                                text = "${p.start} → ${p.end}  ·  макс. возвышение ${p.maxElevation.fmt1()}°",
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.padding(vertical = 2.dp),
+                                            )
+                                        }
                                     }
                                 }
                             }
+                        }
+                    } else {
+                        TerminalPanel(title = "ОРБИТАЛЬНЫЕ ДАННЫЕ", modifier = Modifier.fillMaxWidth().padding(top = 12.dp)) {
+                            Text(
+                                text = "ОРБИТАЛЬНЫЕ ДАННЫЕ НЕ ПРИМЕНИМЫ",
+                                style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.sp),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                            )
                         }
                     }
 

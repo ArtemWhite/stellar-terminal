@@ -120,4 +120,21 @@ class SatelliteRenderMathTest {
         assertEquals(1.0, p.y, 1e-9)
         assertEquals(0.0, p.z, 1e-9)
     }
+
+    // --- satelliteSwarmDimFactor ---
+
+    @Test
+    fun swarmDimFactorIsOneBelowAndAtStartThreshold() {
+        assertEquals(1f, satelliteSwarmDimFactor(0))
+        assertEquals(1f, satelliteSwarmDimFactor(SWARM_DIM_START))
+    }
+
+    @Test
+    fun swarmDimFactorDimsAboveStartAndNeverBelowFloor() {
+        val justAbove = satelliteSwarmDimFactor(SWARM_DIM_START + 1)
+        val huge = satelliteSwarmDimFactor(10_000)
+        assertTrue(justAbove < 1f)
+        assertTrue(huge < justAbove)
+        assertTrue(huge >= SWARM_DIM_FLOOR)
+    }
 }
